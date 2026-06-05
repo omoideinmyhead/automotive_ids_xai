@@ -7,3 +7,5 @@ processed/
 # python
 __pycache__/
 *.pyc
+
+EC2_Tutorial.pem

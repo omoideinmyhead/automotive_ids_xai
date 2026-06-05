@@ -29,7 +29,7 @@ def parse_can_log(file_path: str | Path, max_lines: int | None = None) -> pd.Dat
     rows = []
     file_path = Path(file_path)
 
-    with open(file_path, "r") as f:
+    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
         for i, line in enumerate(f):
             if max_lines is not None and i >= max_lines:
                 break
@@ -50,10 +50,10 @@ def parse_can_log(file_path: str | Path, max_lines: int | None = None) -> pd.Dat
     return pd.DataFrame(rows)
 
 
-df = parse_can_log(
-    "CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
-    max_lines=10000
-)
+# df = parse_can_log(
+#     "CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
+#     max_lines=10000
+# )
 
-print(df.head())
-print(df.shape)
+# print(df.head())
+# print(df.shape)
