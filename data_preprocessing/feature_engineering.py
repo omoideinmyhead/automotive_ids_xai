@@ -104,13 +104,13 @@ def dataframe_to_message_features(df: pd.DataFrame) -> np.ndarray:
     return X_msg
 
 
-df = parse_can_log(
-    #"CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
-    "CAN_train/CAN/dos/DoS-FastDriving-DrivingSchool-IndicatorLeft-Flam.log",
-    max_lines=10000
-)
+# df = parse_can_log(
+#     #"CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
+#     "CAN_train/CAN/dos/DoS-FastDriving-DrivingSchool-IndicatorLeft-Flam.log",
+#     max_lines=10000
+# )
 
-X_msg = dataframe_to_message_features(df)
+# X_msg = dataframe_to_message_features(df)
 
 # print(X_msg.shape)
 # print(X_msg[0])
@@ -148,11 +148,11 @@ def build_windows(
 
     return np.array(windows, dtype=np.float32)
 
-X_windows = build_windows(
-    X_msg,
-    window_size=64,
-    step_size=64
-)
+# X_windows = build_windows(
+#     X_msg,
+#     window_size=64,
+#     step_size=64
+# )
 
 # print(X_windows.shape)
 # print(X_windows[0].shape)
@@ -211,14 +211,14 @@ def build_train_ready_windows(
 
     return X_windows, y_windows
 
-df["category"] = "dos"
+# df["category"] = "dos"
 
-X_windows, y_windows = build_train_ready_windows(
-    df,
-    window_size=64,
-    step_size=64
-)
+# X_windows, y_windows = build_train_ready_windows(
+#     df,
+#     window_size=64,
+#     step_size=64
+# )
 
-print(X_windows.shape)
-print(y_windows.shape)
-print(y_windows[:10])
+# print(X_windows.shape)
+# print(y_windows.shape)
+# print(y_windows[:10])
