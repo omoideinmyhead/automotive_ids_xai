@@ -90,7 +90,7 @@ def dataframe_to_message_features(df: pd.DataFrame) -> np.ndarray:
         hand_features = [
             row["interface_num"],
             row["protocol_num"],
-            row["payload_length"],
+            row["payload_length"] / 64.0,
             row["delta_same_interface"],
             row["delta_same_id_interface"],
         ]
@@ -105,14 +105,120 @@ def dataframe_to_message_features(df: pd.DataFrame) -> np.ndarray:
 
 
 df = parse_can_log(
-    "CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
+    #"CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
+    "CAN_train/CAN/dos/DoS-FastDriving-DrivingSchool-IndicatorLeft-Flam.log",
     max_lines=10000
 )
 
 X_msg = dataframe_to_message_features(df)
 
-print(X_msg.shape)
-print(X_msg[0])
-print(len(X_msg[0]))
-print(df.iloc[0])
-print(X_msg[0].shape)
+# print(X_msg.shape)
+# print(X_msg[0])
+# print(len(X_msg[0]))
+# print(df.iloc[0])
+# print(X_msg[0].shape)
+
+
+def build_windows(
+    X_msg: np.ndarray,
+    window_size: int = 64,
+    step_size: int = 64
+) -> np.ndarray:
+    """
+    Convert per-message features to TCN input windows.
+
+    Input:
+        X_msg: shape (num_messages, num_features)
+
+    Output:
+        X_windows: shape (num_windows, num_features, window_size)
+    """
+
+    num_messages, num_features = X_msg.shape
+
+    windows = []
+
+    for start in range(0, num_messages - window_size + 1, step_size):
+        end = start + window_size
+
+        window = X_msg[start:end]          # shape: (64, 73)
+        window = window.T                  # shape: (73, 64)
+
+        windows.append(window)
+
+    return np.array(windows, dtype=np.float32)
+
+X_windows = build_windows(
+    X_msg,
+    window_size=64,
+    step_size=64
+)
+
+# print(X_windows.shape)
+# print(X_windows[0].shape)
+
+
+def add_message_label(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+
+    df["message_label"] = (df["category"] != "benign").astype(int)
+
+    return df
+
+def build_train_ready_windows(
+    df: pd.DataFrame,
+    window_size: int = 64,
+    step_size: int = 64
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Convert parsed CAN DataFrame to train-ready TCN dataset.
+
+    Output:
+        X_windows: shape (num_windows, 73, 64)
+        y_windows: shape (num_windows,)
+    """
+
+    df = df.copy()
+    df = df.sort_values("timestamp").reset_index(drop=True)
+
+    # message-level label
+    df["message_label"] = (df["category"] != "benign").astype(int)
+
+    # X_msg: (num_messages, 73)
+    X_msg = dataframe_to_message_features(df)
+
+    y_msg = df["message_label"].to_numpy()
+
+    X_windows = []
+    y_windows = []
+
+    num_messages = len(df)
+
+    for start in range(0, num_messages - window_size + 1, step_size):
+        end = start + window_size
+
+        # X window
+        X_window = X_msg[start:end].T   # (64, 73) -> (73, 64)
+        X_windows.append(X_window)
+
+        # y window
+        # 只要窗口里有一条 attack message，这个 window 就是 attack
+        y_window = int(y_msg[start:end].max())
+        y_windows.append(y_window)
+
+    X_windows = np.array(X_windows, dtype=np.float32)
+    y_windows = np.array(y_windows, dtype=np.int64)
+
+    return X_windows, y_windows
+
+df["category"] = "dos"
+
+X_windows, y_windows = build_train_ready_windows(
+    df,
+    window_size=64,
+    step_size=64
+)
+
+print(X_windows.shape)
+print(y_windows.shape)
+print(y_windows[:10])

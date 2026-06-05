@@ -49,6 +49,7 @@ def parse_can_log(file_path: str | Path, max_lines: int | None = None) -> pd.Dat
 
     return pd.DataFrame(rows)
 
+
 df = parse_can_log(
     "CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
     max_lines=10000

@@ -1,6 +1,7 @@
 # raw datasets
 CAN_train/
 CAN_test/
+processed/
 *.log
 
 # python
