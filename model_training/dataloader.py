@@ -1,6 +1,4 @@
-import bisect
 from pathlib import Path
-
 import numpy as np
 import torch
 from torch.utils.data import Dataset
@@ -8,13 +6,16 @@ from torch.utils.data import Dataset
 
 class NpzWindowDataset(Dataset):
     """
-    Dataset for a directory containing many npz files.
+    Load many npz files under a split directory into memory.
 
-    Supported input:
-        processed/train/
-            benign/*.npz
-            dos/*.npz
-            ...
+    Expected structure:
+        processed/train/category/*.npz
+        processed/val/category/*.npz
+        processed/test/category/*.npz
+
+    Expected npz format:
+        X: (num_windows, 73, 64)
+        y: (num_windows,)
     """
 
     def __init__(self, path: str | Path):
@@ -26,80 +27,65 @@ class NpzWindowDataset(Dataset):
                 self.files = sorted(self.path.glob("*.npz"))
         else:
             raise FileNotFoundError(f"Path does not exist: {self.path}")
-        
 
-        self.lengths = []
-        self.cumulative_lengths = []
+        if len(self.files) == 0:
+            raise FileNotFoundError(f"No npz files found under: {self.path}")
 
-        total = 0
+        print(f"Loading dataset from: {self.path}")
+        print(f"Number of npz files: {len(self.files)}")
+
+        # First pass: count total windows
+        total_len = 0
+        sample_shape = None
+
         for file_path in self.files:
             with np.load(file_path) as data:
+                X = data["X"]
                 y = data["y"]
-                n = len(y)
 
-            self.lengths.append(n)
-            total += n
-            self.cumulative_lengths.append(total)
+                if sample_shape is None:
+                    sample_shape = X.shape[1:]
 
-        self.total_len = total
+                total_len += len(y)
 
-        # cache one currently loaded npz file
-        self._cached_file_idx = None
-        self._cached_X = None
-        self._cached_y = None
+        self.total_len = total_len
+        self.sample_shape = sample_shape
 
-        print(f"Loaded dataset index from: {self.path}")
-        print(f"Number of npz files: {len(self.files)}")
         print(f"Total windows: {self.total_len}")
+        print(f"Sample shape: {self.sample_shape}")
+
+        # Pre-allocate arrays to avoid np.concatenate memory explosion
+        self.X = np.empty((self.total_len, *self.sample_shape), dtype=np.float32)
+        self.y = np.empty((self.total_len,), dtype=np.float32)
+
+        # Second pass: copy data
+        offset = 0
+        for file_path in self.files:
+            with np.load(file_path) as data:
+                X_file = data["X"].astype(np.float32)
+                y_file = data["y"].astype(np.float32)
+
+            n = len(y_file)
+
+            self.X[offset:offset + n] = X_file
+            self.y[offset:offset + n] = y_file
+
+            offset += n
+
+            print(f"Loaded {file_path.name}: {n} windows")
+
+        assert offset == self.total_len
+
+        print(f"Finished loading dataset: X={self.X.shape}, y={self.y.shape}")
 
     def __len__(self):
         return self.total_len
 
-    def _load_file(self, file_idx: int):
-        if self._cached_file_idx == file_idx:
-            return
-
-        file_path = self.files[file_idx]
-
-        with np.load(file_path) as data:
-            self._cached_X = data["X"].astype(np.float32)
-            self._cached_y = data["y"].astype(np.float32)
-
-        if self._cached_X.ndim != 3:
-            raise ValueError(f"Expected X shape (N, 73, 64), got {self._cached_X.shape} in {file_path}")
-
-        if self._cached_y.ndim != 1:
-            raise ValueError(f"Expected y shape (N,), got {self._cached_y.shape} in {file_path}")
-
-        if len(self._cached_X) != len(self._cached_y):
-            raise ValueError(f"X/y length mismatch in {file_path}")
-
-        self._cached_file_idx = file_idx
-
     def __getitem__(self, idx):
-        if idx < 0 or idx >= self.total_len:
-            raise IndexError(idx)
-
-        file_idx = bisect.bisect_right(self.cumulative_lengths, idx)
-
-        if file_idx == 0:
-            local_idx = idx
-        else:
-            local_idx = idx - self.cumulative_lengths[file_idx - 1]
-
-        self._load_file(file_idx)
-
-        x = torch.from_numpy(self._cached_X[local_idx])
-        y = torch.tensor(self._cached_y[local_idx], dtype=torch.float32)
-
+        x = torch.from_numpy(self.X[idx])
+        y = torch.tensor(self.y[idx], dtype=torch.float32)
         return x, y
 
     def get_label_counts(self):
-        counts = np.array([0, 0], dtype=np.int64)
-
-        for file_path in self.files:
-            with np.load(file_path) as data:
-                y = data["y"].astype(int)
-                counts += np.bincount(y, minlength=2)
-
-        return counts
+        y_int = self.y.astype(int)
+        return np.bincount(y_int, minlength=2)
