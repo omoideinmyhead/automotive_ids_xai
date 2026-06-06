@@ -1,0 +1,23 @@
+Model: Basic 1D CNN
+hidden_channels: 64
+dropout: 0.3
+batch_size: 256
+num_workers: 0
+lr: 1e-3
+weight_decay: 1e-4
+pos_weight: 0.2651
+epochs: 10
+Best val F1: 0.8399
+
+
+Epoch 10/10: 100%|███████████████████████████████████████████████████████████| 4289/4289 [04:52<00:00, 14.68it/s, loss=0.00186] 
+============================================================ 
+Epoch 10 
+Train loss: 0.0178 
+Val loss: 0.9394 
+Val acc: 0.8422 
+Val prec: 0.7791 
+Val recall: 0.9109 
+Val F1: 0.8399 
+Val confusion matrix: [[113155 31018] 
+                       [ 10694 109389]]

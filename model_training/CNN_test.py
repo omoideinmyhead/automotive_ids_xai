@@ -11,10 +11,10 @@ from CNN_model import BasicCAN1DCNN
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--test_npz", type=str, default="processed/test.npz")
+    parser.add_argument("--test_npz", type=str, default="processed/test")
     parser.add_argument("--checkpoint", type=str, default="outputs/cnn_baseline/best_basic_cnn.pt")
     parser.add_argument("--batch_size", type=int, default=256)
-    parser.add_argument("--num_workers", type=int, default=2)
+    parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()
 
