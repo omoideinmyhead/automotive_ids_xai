@@ -73,8 +73,8 @@ def train(args):
 
     print(f"Train size: {len(train_dataset)}")
     print(f"Val size: {len(val_dataset)}")
-    print(f"Train X shape: {train_dataset.X.shape}")
-    print(f"Val X shape: {val_dataset.X.shape}")
+    print(f"Train files: {len(train_dataset.files)}")
+    print(f"Val files: {len(val_dataset.files)}")
 
     train_loader = DataLoader(
         train_dataset,
@@ -99,14 +99,14 @@ def train(args):
     ).to(device)
 
     # Handle class imbalance
-    train_labels = train_dataset.y.astype(int)
-    num_neg = np.sum(train_labels == 0)
-    num_pos = np.sum(train_labels == 1)
+    label_counts = train_dataset.get_label_counts()
+    num_negative = label_counts[0]
+    num_positive = label_counts[1]
 
-    print(f"Train label count: benign={num_neg}, attack={num_pos}")
+    print(f"Train label count: benign={num_negative}, attack={num_positive}")
 
-    if num_pos > 0:
-        pos_weight_value = num_neg / max(num_pos, 1)
+    if num_positive > 0:
+        pos_weight_value = num_negative / max(num_positive, 1)
     else:
         pos_weight_value = 1.0
 
@@ -185,8 +185,8 @@ def train(args):
 def main():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--train_npz", type=str, default="processed/train.npz")
-    parser.add_argument("--val_npz", type=str, default="processed/val.npz")
+    parser.add_argument("--train_npz", type=str, default="processed/train")
+    parser.add_argument("--val_npz", type=str, default="processed/val")
     parser.add_argument("--output_dir", type=str, default="outputs/cnn_baseline")
 
     parser.add_argument("--in_channels", type=int, default=73)
