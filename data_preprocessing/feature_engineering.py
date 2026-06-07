@@ -106,8 +106,8 @@ def dataframe_to_message_features(df: pd.DataFrame) -> np.ndarray:
 
 
 # df = parse_can_log(
-#     #"CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
-#     "CAN_train/CAN/dos/DoS-FastDriving-DrivingSchool-IndicatorLeft-Flam.log",
+#     "CAN_train/CAN/benign/Benign-FastDriving-DrivingSchool-NA-NA.log",
+#     #"CAN_train/CAN/dos/DoS-FastDriving-DrivingSchool-IndicatorLeft-Flam.log",
 #     max_lines=None
 # )
 
