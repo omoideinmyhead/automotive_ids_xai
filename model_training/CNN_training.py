@@ -29,7 +29,7 @@ def evaluate(model, dataloader, device, criterion):
             loss = criterion(logits, y)
 
             probs = torch.sigmoid(logits)
-            preds = (probs >= 0.5).long()
+            preds = (probs >= 0.2).long()
 
             total_loss += loss.item() * X.size(0)
 
