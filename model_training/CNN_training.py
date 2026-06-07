@@ -9,7 +9,7 @@ from sklearn.metrics import accuracy_score, precision_recall_fscore_support, con
 from tqdm import tqdm
 
 from dataloader import NpzWindowDataset
-from CNN_model import BasicCAN1DCNN
+from CNN_model import DilatedCAN1DCNN
 
 
 def evaluate(model, dataloader, device, criterion):
@@ -23,7 +23,7 @@ def evaluate(model, dataloader, device, criterion):
     with torch.no_grad():
         for X, y in dataloader:
             X = X.to(device)
-            y = y.to(device)
+            y = y.to(device).float()
 
             logits = model(X)
             loss = criterion(logits, y)
@@ -35,29 +35,52 @@ def evaluate(model, dataloader, device, criterion):
 
             all_probs.append(probs.cpu().numpy())
             all_preds.append(preds.cpu().numpy())
-            all_labels.append(y.cpu().numpy())
+            all_labels.append(y.cpu().numpy().astype(int))
 
     all_probs = np.concatenate(all_probs)
     all_preds = np.concatenate(all_preds)
-    all_labels = np.concatenate(all_labels).astype(int)
+    all_labels = np.concatenate(all_labels)
 
     avg_loss = total_loss / len(dataloader.dataset)
 
     acc = accuracy_score(all_labels, all_preds)
+
     precision, recall, f1, _ = precision_recall_fscore_support(
         all_labels,
         all_preds,
         average="binary",
+        pos_label=1,
         zero_division=0
     )
-    cm = confusion_matrix(all_labels, all_preds)
+
+    macro_precision, macro_recall, macro_f1, _ = precision_recall_fscore_support(
+        all_labels,
+        all_preds,
+        average="macro",
+        zero_division=0
+    )
+
+    cm = confusion_matrix(all_labels, all_preds, labels=[0, 1])
+    tn, fp, fn, tp = cm.ravel()
+
+    fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
+    fnr = fn / (fn + tp) if (fn + tp) > 0 else 0.0
 
     metrics = {
         "loss": avg_loss,
         "accuracy": acc,
+
         "precision": precision,
         "recall": recall,
         "f1": f1,
+
+        "macro_precision": macro_precision,
+        "macro_recall": macro_recall,
+        "macro_f1": macro_f1,
+
+        "false_positive_rate": fpr,
+        "false_negative_rate": fnr,
+
         "confusion_matrix": cm,
     }
 
@@ -92,7 +115,7 @@ def train(args):
         pin_memory=(device.type == "cuda")
     )
 
-    model = BasicCAN1DCNN(
+    model = DilatedCAN1DCNN(
         in_channels=args.in_channels,
         hidden_channels=args.hidden_channels,
         dropout=args.dropout
@@ -106,14 +129,14 @@ def train(args):
     print(f"Train label count: benign={num_negative}, attack={num_positive}")
 
     if num_positive > 0:
-        pos_weight_value = num_negative / max(num_positive, 1)
+        positive_weight_value = num_negative / max(num_positive, 1)
     else:
-        pos_weight_value = 1.0
+        positive_weight_value = 1.0
 
-    pos_weight = torch.tensor([pos_weight_value], dtype=torch.float32, device=device)
-    print(f"Using pos_weight: {pos_weight_value:.4f}")
+    positive_weight = torch.tensor([positive_weight_value], dtype=torch.float32, device=device)
+    print(f"Using pos_weight: {positive_weight_value:.4f}")
 
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    criterion = nn.BCEWithLogitsLoss(pos_weight=positive_weight)
 
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -121,11 +144,13 @@ def train(args):
         weight_decay=args.weight_decay
     )
 
-    best_val_f1 = -1.0
+    best_val_score = -1.0
+    epochs_without_improvement = 0
+
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    best_model_path = output_dir / "best_basic_cnn.pt"
+    best_model_path = output_dir / "best_dilated_cnn.pt"
 
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -135,7 +160,7 @@ def train(args):
 
         for X, y in progress:
             X = X.to(device)
-            y = y.to(device)
+            y = y.to(device).float()
 
             optimizer.zero_grad()
 
@@ -157,29 +182,67 @@ def train(args):
         print(f"Train loss: {avg_train_loss:.4f}")
         print(f"Val loss:   {val_metrics['loss']:.4f}")
         print(f"Val acc:    {val_metrics['accuracy']:.4f}")
-        print(f"Val prec:   {val_metrics['precision']:.4f}")
-        print(f"Val recall: {val_metrics['recall']:.4f}")
-        print(f"Val F1:     {val_metrics['f1']:.4f}")
+        print(f"Val attack prec:   {val_metrics['precision']:.4f}")
+        print(f"Val attack recall: {val_metrics['recall']:.4f}")
+        print(f"Val attack F1:     {val_metrics['f1']:.4f}")
+
+        print(f"Val macro F1:      {val_metrics['macro_f1']:.4f}")
+        print(f"Val FPR:           {val_metrics['false_positive_rate']:.4f}")
+        print(f"Val FNR:           {val_metrics['false_negative_rate']:.4f}")
         print("Val confusion matrix:")
         print(val_metrics["confusion_matrix"])
         print("=" * 60 + "\n")
 
-        if val_metrics["f1"] > best_val_f1:
-            best_val_f1 = val_metrics["f1"]
+        current_score = val_metrics[args.monitor]
+
+        if current_score > best_val_score:
+            best_val_score = current_score
+            epochs_without_improvement = 0
 
             torch.save(
                 {
                     "model_state_dict": model.state_dict(),
                     "args": vars(args),
-                    "best_val_f1": best_val_f1,
+                    "positive_weight": positive_weight_value,
+                    "best_val_score": best_val_score,
+                    "monitor": args.monitor,
                     "epoch": epoch,
+                    "val_metrics": {
+                        "loss": val_metrics["loss"],
+                        "accuracy": val_metrics["accuracy"],
+                        "precision": val_metrics["precision"],
+                        "recall": val_metrics["recall"],
+                        "f1": val_metrics["f1"],
+                        "macro_precision": val_metrics["macro_precision"],
+                        "macro_recall": val_metrics["macro_recall"],
+                        "macro_f1": val_metrics["macro_f1"],
+                        "false_positive_rate": val_metrics["false_positive_rate"],
+                        "false_negative_rate": val_metrics["false_negative_rate"],
+                        "confusion_matrix": val_metrics["confusion_matrix"].tolist(),
+                    },
                 },
                 best_model_path
             )
 
-            print(f"Saved best model to {best_model_path}, best_val_f1={best_val_f1:.4f}")
+            print(
+                f"Saved best model to {best_model_path}, "
+                f"best_val_{args.monitor}={best_val_score:.4f}"
+            )
 
-    print(f"Training finished. Best val F1: {best_val_f1:.4f}")
+        else:
+            epochs_without_improvement += 1
+            print(
+                f"No improvement in val {args.monitor}. "
+                f"Patience: {epochs_without_improvement}/{args.patience}"
+            )
+
+            if epochs_without_improvement >= args.patience:
+                print(
+                    f"Early stopping triggered at epoch {epoch}. "
+                    f"Best val {args.monitor}: {best_val_score:.4f}"
+                )
+                break
+    print(f"Training finished. Best val {args.monitor}: {best_val_score:.4f}")
 
 
 def main():
@@ -194,11 +257,14 @@ def main():
     parser.add_argument("--dropout", type=float, default=0.3)
 
     parser.add_argument("--batch_size", type=int, default=256)
-    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight_decay", type=float, default=1e-4)
     parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument("--cpu", action="store_true")
+
+    parser.add_argument("--patience", type=int, default=10)
+    parser.add_argument("--monitor", type=str, default="macro_f1", choices=["f1", "macro_f1"])
 
     args = parser.parse_args()
     train(args)

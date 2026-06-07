@@ -41,7 +41,6 @@ def split_data_to_train_and_val(
 
 def preprocess_trace_file(
     file_path: Path,
-    category: str,
     window_size: int = 64,
     step_size: int = 64,
     max_lines: int | None = None
@@ -55,8 +54,6 @@ def preprocess_trace_file(
     if df.empty:
         return np.empty((0, 73, window_size)), np.empty((0,), dtype=np.int64)
 
-    df["category"] = category
-
     X_windows, y_windows = build_windows(
         df,
         window_size=window_size,
@@ -66,7 +63,7 @@ def preprocess_trace_file(
     return X_windows, y_windows
 
 
-attack_categories = [
+categories = [
     "advanced",
     "benign",
     "dos",
@@ -80,12 +77,12 @@ attack_categories = [
 
 train_files_by_class, val_files_by_class = split_data_to_train_and_val(
     train_base_dir="CAN_train/CAN",
-    categories=attack_categories,
+    categories=categories,
     val_ratio=0.2,
     seed=42
 )
 
-for category in attack_categories:
+for category in categories:
     print("\n", category)
     print("TRAIN:")
     for f in train_files_by_class[category]:
@@ -102,7 +99,7 @@ def safe_stem(file_path: Path) -> str:
 def preprocess_and_save_file_list_by_class(
     files_by_class: dict[str, list[Path]],
     split_name: str,
-    output_base_dir: str | Path,
+    output_dir: str | Path,
     window_size: int = 64,
     step_size: int = 64,
     max_lines: int | None = None
@@ -121,8 +118,8 @@ def preprocess_and_save_file_list_by_class(
             test/
     """
 
-    output_base_dir = Path(output_base_dir)
-    split_dir = output_base_dir / split_name
+    output_dir = Path(output_dir)
+    split_dir = output_dir / split_name
     split_dir.mkdir(parents=True, exist_ok=True)
 
     total_windows = 0
@@ -146,7 +143,6 @@ def preprocess_and_save_file_list_by_class(
 
             X_file, y_file = preprocess_trace_file(
                 file_path=file_path,
-                category=category,
                 window_size=window_size,
                 step_size=step_size,
                 max_lines=max_lines
@@ -195,7 +191,7 @@ output_dir.mkdir(exist_ok=True)
 preprocess_and_save_file_list_by_class(
     train_files_by_class,
     split_name="train_raw",
-    output_base_dir=output_dir,
+    output_dir=output_dir,
     window_size=64,
     step_size=64,
     max_lines=None
@@ -204,7 +200,7 @@ preprocess_and_save_file_list_by_class(
 preprocess_and_save_file_list_by_class(
     val_files_by_class,
     split_name="val_raw",
-    output_base_dir=output_dir,
+    output_dir=output_dir,
     window_size=64,
     step_size=64,
     max_lines=None
@@ -212,13 +208,13 @@ preprocess_and_save_file_list_by_class(
 
 test_files_by_class = collect_all_files_by_class(
     base_dir="CAN_test/CAN",
-    categories=attack_categories
+    categories=categories
 )
 
 preprocess_and_save_file_list_by_class(
     test_files_by_class,
     split_name="test_raw",
-    output_base_dir=output_dir,
+    output_dir=output_dir,
     window_size=64,
     step_size=64,
     max_lines=None
@@ -226,6 +222,10 @@ preprocess_and_save_file_list_by_class(
 
 
 def fit_delta_scaler_from_saved_npz(train_raw_dir: str | Path):
+    """
+    calculate delta features' mean and std values from train raw
+    
+    """
     train_raw_dir = Path(train_raw_dir)
 
     values = []
@@ -258,7 +258,7 @@ np.save(output_dir / "delta_mean.npy", delta_mean)
 np.save(output_dir / "delta_std.npy", delta_std)
 
 
-def normalize_saved_npz_split(
+def normalize_saved_npz(
     input_split_dir: str | Path,
     output_split_dir: str | Path,
     delta_mean: np.ndarray,
@@ -294,21 +294,21 @@ def normalize_saved_npz_split(
         print(f"Saved normalized: {output_path}")
 
 
-normalize_saved_npz_split(
+normalize_saved_npz(
     input_split_dir=output_dir / "train_raw",
     output_split_dir=output_dir / "train",
     delta_mean=delta_mean,
     delta_std=delta_std
 )
 
-normalize_saved_npz_split(
+normalize_saved_npz(
     input_split_dir=output_dir / "val_raw",
     output_split_dir=output_dir / "val",
     delta_mean=delta_mean,
     delta_std=delta_std
 )
 
-normalize_saved_npz_split(
+normalize_saved_npz(
     input_split_dir=output_dir / "test_raw",
     output_split_dir=output_dir / "test",
     delta_mean=delta_mean,
