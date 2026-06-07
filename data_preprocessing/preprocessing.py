@@ -1,10 +1,10 @@
 import numpy as np
 from pathlib import Path
 from parser import parse_can_log
-from feature_engineering import build_train_ready_windows
+from feature_engineering import build_windows
 import random
 
-def split_trace_files_by_class(
+def split_data_to_train_and_val(
     train_base_dir: str | Path,
     categories: list[str],
     val_ratio: float = 0.2,
@@ -57,7 +57,7 @@ def preprocess_trace_file(
 
     df["category"] = category
 
-    X_windows, y_windows = build_train_ready_windows(
+    X_windows, y_windows = build_windows(
         df,
         window_size=window_size,
         step_size=step_size
@@ -78,7 +78,7 @@ attack_categories = [
     "v_mode"
 ]
 
-train_files_by_class, val_files_by_class = split_trace_files_by_class(
+train_files_by_class, val_files_by_class = split_data_to_train_and_val(
     train_base_dir="CAN_train/CAN",
     categories=attack_categories,
     val_ratio=0.2,
