@@ -233,7 +233,6 @@ preprocess_train_with_message_level_split(
     train_files_by_class=train_files_by_class,
     output_dir=output_dir,
     val_ratio=0.2,
-    seed=42,
     window_size=64,
     step_size=16,
     max_lines=None
