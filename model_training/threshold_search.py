@@ -98,7 +98,11 @@ def main():
         pin_memory=(device.type == "cuda")
     )
 
-    checkpoint = torch.load(args.checkpoint, map_location=device)
+    checkpoint = torch.load(
+    args.checkpoint,
+    map_location=device,
+    weights_only=False
+    )
     model_args = checkpoint["args"]
 
     model = DilatedCAN1DCNN(
