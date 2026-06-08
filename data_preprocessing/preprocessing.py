@@ -46,46 +46,69 @@ def preprocess_train_with_message_level_split(
     for category, files in train_files_by_class.items():
         print(f"\nProcessing class={category}, files={len(files)}")
 
-        df_list = []
+        X_train_list = []
+        y_train_list = []
+        X_val_list = []
+        y_val_list = []
 
         for file_path in files:
-            print(f"  Parsing: {file_path.name}")
+            print(f"  Parsing and splitting trace: {file_path.name}")
 
             df = parse_can_log(file_path, max_lines=max_lines)
 
-            if not df.empty:
-                df["category"] = category
-                df_list.append(df)
+            if df.empty:
+                print("    Empty, skipped.")
+                continue
 
-        if not df_list:
-            print(f"  No data for class={category}")
+            df["category"] = category
+            df = df.sort_values("timestamp").reset_index(drop=True)
+
+            n_total = len(df)
+            n_train = int(n_total * (1 - val_ratio))
+
+            df_train = df.iloc[:n_train].copy()
+            df_val = df.iloc[n_train:].copy()
+
+            X_train_file, y_train_file = build_windows(
+                df_train,
+                window_size=window_size,
+                step_size=step_size
+            )
+
+            X_val_file, y_val_file = build_windows(
+                df_val,
+                window_size=window_size,
+                step_size=step_size
+            )
+
+            if len(X_train_file) > 0:
+                X_train_list.append(X_train_file)
+                y_train_list.append(y_train_file)
+
+            if len(X_val_file) > 0:
+                X_val_list.append(X_val_file)
+                y_val_list.append(y_val_file)
+
+            print(
+                f"    trace train={X_train_file.shape}, "
+                f"val={X_val_file.shape}, "
+                f"train_labels={np.bincount(y_train_file, minlength=2)}, "
+                f"val_labels={np.bincount(y_val_file, minlength=2)}"
+            )
+
+            del df, df_train, df_val
+            del X_train_file, y_train_file
+            del X_val_file, y_val_file
+
+        if not X_train_list or not X_val_list:
+            print(f"  No train/val windows for class={category}")
             continue
 
-        # 1. 同一个 class 的 traces 先拼接
-        df_class = pd.concat(df_list, ignore_index=True)
+        X_train = np.concatenate(X_train_list, axis=0)
+        y_train = np.concatenate(y_train_list, axis=0)
 
-        # 2. 按时间排序
-        df_class = df_class.sort_values("timestamp").reset_index(drop=True)
-
-        # 3. message-level 80/20 split
-        n_total = len(df_class)
-        n_train = int(n_total * (1 - val_ratio))
-
-        df_train = df_class.iloc[:n_train].copy()
-        df_val = df_class.iloc[n_train:].copy()
-
-        # 4. split 后分别 windowing，避免 window 跨 train/val 边界
-        X_train, y_train = build_windows(
-            df_train,
-            window_size=window_size,
-            step_size=step_size
-        )
-
-        X_val, y_val = build_windows(
-            df_val,
-            window_size=window_size,
-            step_size=step_size
-        )
+        X_val = np.concatenate(X_val_list, axis=0)
+        y_val = np.concatenate(y_val_list, axis=0)
 
         train_class_dir = train_raw_dir / category
         val_class_dir = val_raw_dir / category
@@ -112,9 +135,9 @@ def preprocess_train_with_message_level_split(
             f"val_labels={np.bincount(y_val, minlength=2)}"
         )
 
-        del df_class, df_train, df_val
         del X_train, y_train, X_val, y_val
-        del df_list
+        del X_train_list, y_train_list
+        del X_val_list, y_val_list
 
 
 def safe_stem(file_path: Path) -> str:
