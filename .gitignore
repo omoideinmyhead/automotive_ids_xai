@@ -9,3 +9,4 @@ __pycache__/
 *.pyc
 
 EC2_Tutorial.pem
+outputs/window_t_count_train.csv

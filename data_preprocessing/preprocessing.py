@@ -4,6 +4,40 @@ from parser import parse_can_log
 from feature_engineering import build_windows
 import random
 
+def split_data_to_train_and_val(
+    train_base_dir: str | Path,
+    categories: list[str],
+    val_ratio: float = 0.2,
+    seed: int = 42
+):
+    train_base_dir = Path(train_base_dir)
+    rng = random.Random(seed)
+
+    train_files_by_class = {}
+    val_files_by_class = {}
+
+    for category in categories:
+        folder = train_base_dir / category
+        files = sorted(folder.glob("*.log"))
+
+        rng.shuffle(files)
+
+        n_total = len(files)
+        n_val = max(1, int(n_total * val_ratio)) if n_total > 1 else 0
+
+        val_files = files[:n_val]
+        train_files = files[n_val:]
+
+        train_files_by_class[category] = train_files
+        val_files_by_class[category] = val_files
+
+        print(
+            f"{category}: total={n_total}, "
+            f"train={len(train_files)}, val={len(val_files)}"
+        )
+
+    return train_files_by_class, val_files_by_class
+
 
 def preprocess_trace_file(
     file_path: Path,
@@ -238,7 +272,7 @@ preprocess_train_with_window_level_split(
     val_ratio=0.2,
     seed=42,
     window_size=64,
-    step_size=64,
+    step_size=16,
     max_lines=None
 )
 
