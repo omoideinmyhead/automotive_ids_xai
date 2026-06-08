@@ -1,42 +1,9 @@
 import numpy as np
+import pandas as pd
 from pathlib import Path
 from parser import parse_can_log
 from feature_engineering import build_windows
 import random
-
-def split_data_to_train_and_val(
-    train_base_dir: str | Path,
-    categories: list[str],
-    val_ratio: float = 0.2,
-    seed: int = 42
-):
-    train_base_dir = Path(train_base_dir)
-    rng = random.Random(seed)
-
-    train_files_by_class = {}
-    val_files_by_class = {}
-
-    for category in categories:
-        folder = train_base_dir / category
-        files = sorted(folder.glob("*.log"))
-
-        rng.shuffle(files)
-
-        n_total = len(files)
-        n_val = max(1, int(n_total * val_ratio)) if n_total > 1 else 0
-
-        val_files = files[:n_val]
-        train_files = files[n_val:]
-
-        train_files_by_class[category] = train_files
-        val_files_by_class[category] = val_files
-
-        print(
-            f"{category}: total={n_total}, "
-            f"train={len(train_files)}, val={len(val_files)}"
-        )
-
-    return train_files_by_class, val_files_by_class
 
 
 def preprocess_trace_file(
@@ -63,13 +30,12 @@ def preprocess_trace_file(
     return X_windows, y_windows
 
 
-def preprocess_train_with_window_level_split(
+def preprocess_train_with_message_level_split(
     train_files_by_class: dict[str, list[Path]],
     output_dir: str | Path,
     val_ratio: float = 0.2,
-    seed: int = 42,
     window_size: int = 64,
-    step_size: int = 64,
+    step_size: int = 16,
     max_lines: int | None = None
 ):
     output_dir = Path(output_dir)
@@ -77,52 +43,49 @@ def preprocess_train_with_window_level_split(
     train_raw_dir = output_dir / "train_raw"
     val_raw_dir = output_dir / "val_raw"
 
-    rng = np.random.default_rng(seed)
-
     for category, files in train_files_by_class.items():
         print(f"\nProcessing class={category}, files={len(files)}")
 
-        X_list = []
-        y_list = []
+        df_list = []
 
         for file_path in files:
-            print(f"  Processing: {file_path.name}")
+            print(f"  Parsing: {file_path.name}")
 
-            X_file, y_file = preprocess_trace_file(
-                file_path=file_path,
-                category=category,
-                window_size=window_size,
-                step_size=step_size,
-                max_lines=max_lines
-            )
+            df = parse_can_log(file_path, max_lines=max_lines)
 
-            if len(X_file) > 0:
-                X_list.append(X_file)
-                y_list.append(y_file)
+            if not df.empty:
+                df["category"] = category
+                df_list.append(df)
 
-            del X_file, y_file
-
-        if not X_list:
-            print(f"  No windows for class={category}")
+        if not df_list:
+            print(f"  No data for class={category}")
             continue
 
-        X_class = np.concatenate(X_list, axis=0)
-        y_class = np.concatenate(y_list, axis=0)
+        # 1. 同一个 class 的 traces 先拼接
+        df_class = pd.concat(df_list, ignore_index=True)
 
-        n = len(X_class)
-        indices = np.arange(n)
-        rng.shuffle(indices)
+        # 2. 按时间排序
+        df_class = df_class.sort_values("timestamp").reset_index(drop=True)
 
-        n_val = int(n * val_ratio)
+        # 3. message-level 80/20 split
+        n_total = len(df_class)
+        n_train = int(n_total * (1 - val_ratio))
 
-        val_idx = indices[:n_val]
-        train_idx = indices[n_val:]
+        df_train = df_class.iloc[:n_train].copy()
+        df_val = df_class.iloc[n_train:].copy()
 
-        X_train_class = X_class[train_idx]
-        y_train_class = y_class[train_idx]
+        # 4. split 后分别 windowing，避免 window 跨 train/val 边界
+        X_train, y_train = build_windows(
+            df_train,
+            window_size=window_size,
+            step_size=step_size
+        )
 
-        X_val_class = X_class[val_idx]
-        y_val_class = y_class[val_idx]
+        X_val, y_val = build_windows(
+            df_val,
+            window_size=window_size,
+            step_size=step_size
+        )
 
         train_class_dir = train_raw_dir / category
         val_class_dir = val_raw_dir / category
@@ -132,27 +95,26 @@ def preprocess_train_with_window_level_split(
 
         np.savez_compressed(
             train_class_dir / f"{category}_train_raw.npz",
-            X=X_train_class.astype(np.float32),
-            y=y_train_class.astype(np.int64)
+            X=X_train.astype(np.float32),
+            y=y_train.astype(np.int64)
         )
 
         np.savez_compressed(
             val_class_dir / f"{category}_val_raw.npz",
-            X=X_val_class.astype(np.float32),
-            y=y_val_class.astype(np.int64)
+            X=X_val.astype(np.float32),
+            y=y_val.astype(np.int64)
         )
 
         print(
             f"  Saved {category}: "
-            f"train={X_train_class.shape}, val={X_val_class.shape}, "
-            f"train_labels={np.bincount(y_train_class, minlength=2)}, "
-            f"val_labels={np.bincount(y_val_class, minlength=2)}"
+            f"train={X_train.shape}, val={X_val.shape}, "
+            f"train_labels={np.bincount(y_train, minlength=2)}, "
+            f"val_labels={np.bincount(y_val, minlength=2)}"
         )
 
-        del X_class, y_class
-        del X_train_class, y_train_class
-        del X_val_class, y_val_class
-        del X_list, y_list
+        del df_class, df_train, df_val
+        del X_train, y_train, X_val, y_val
+        del df_list
 
 
 def safe_stem(file_path: Path) -> str:
@@ -205,6 +167,7 @@ def preprocess_and_save_file_list_by_class(
 
             X_file, y_file = preprocess_trace_file(
                 file_path=file_path,
+                category=category,
                 window_size=window_size,
                 step_size=step_size,
                 max_lines=max_lines
@@ -266,7 +229,7 @@ train_files_by_class = collect_all_files_by_class(
     categories=categories
 )
 
-preprocess_train_with_window_level_split(
+preprocess_train_with_message_level_split(
     train_files_by_class=train_files_by_class,
     output_dir=output_dir,
     val_ratio=0.2,
