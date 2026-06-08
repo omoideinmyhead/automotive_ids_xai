@@ -4,55 +4,21 @@ from parser import parse_can_log
 from feature_engineering import build_windows
 import random
 
-def split_data_to_train_and_val(
-    train_base_dir: str | Path,
-    categories: list[str],
-    val_ratio: float = 0.2,
-    seed: int = 42
-):
-    train_base_dir = Path(train_base_dir)
-    rng = random.Random(seed)
-
-    train_files_by_class = {}
-    val_files_by_class = {}
-
-    for category in categories:
-        folder = train_base_dir / category
-        files = sorted(folder.glob("*.log"))
-
-        rng.shuffle(files)
-
-        n_total = len(files)
-        n_val = max(1, int(n_total * val_ratio)) if n_total > 1 else 0
-
-        val_files = files[:n_val]
-        train_files = files[n_val:]
-
-        train_files_by_class[category] = train_files
-        val_files_by_class[category] = val_files
-
-        print(
-            f"{category}: total={n_total}, "
-            f"train={len(train_files)}, val={len(val_files)}"
-        )
-
-    return train_files_by_class, val_files_by_class
-
 
 def preprocess_trace_file(
     file_path: Path,
+    category: str,
     window_size: int = 64,
     step_size: int = 64,
     max_lines: int | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
-    """
-    One trace file -> X_windows, y_windows
-    """
 
     df = parse_can_log(file_path, max_lines=max_lines)
 
     if df.empty:
         return np.empty((0, 73, window_size)), np.empty((0,), dtype=np.int64)
+
+    df["category"] = category
 
     X_windows, y_windows = build_windows(
         df,
@@ -63,34 +29,96 @@ def preprocess_trace_file(
     return X_windows, y_windows
 
 
-categories = [
-    "advanced",
-    "benign",
-    "dos",
-    "ethernet",
-    "fuzzing",
-    "replay",
-    "spoofing",
-    "uds",
-    "v_mode"
-]
+def preprocess_train_with_window_level_split(
+    train_files_by_class: dict[str, list[Path]],
+    output_dir: str | Path,
+    val_ratio: float = 0.2,
+    seed: int = 42,
+    window_size: int = 64,
+    step_size: int = 64,
+    max_lines: int | None = None
+):
+    output_dir = Path(output_dir)
 
-train_files_by_class, val_files_by_class = split_data_to_train_and_val(
-    train_base_dir="CAN_train/CAN",
-    categories=categories,
-    val_ratio=0.2,
-    seed=42
-)
+    train_raw_dir = output_dir / "train_raw"
+    val_raw_dir = output_dir / "val_raw"
 
-for category in categories:
-    print("\n", category)
-    print("TRAIN:")
-    for f in train_files_by_class[category]:
-        print(" ", f.name)
+    rng = np.random.default_rng(seed)
 
-    print("VAL:")
-    for f in val_files_by_class[category]:
-        print(" ", f.name)
+    for category, files in train_files_by_class.items():
+        print(f"\nProcessing class={category}, files={len(files)}")
+
+        X_list = []
+        y_list = []
+
+        for file_path in files:
+            print(f"  Processing: {file_path.name}")
+
+            X_file, y_file = preprocess_trace_file(
+                file_path=file_path,
+                category=category,
+                window_size=window_size,
+                step_size=step_size,
+                max_lines=max_lines
+            )
+
+            if len(X_file) > 0:
+                X_list.append(X_file)
+                y_list.append(y_file)
+
+            del X_file, y_file
+
+        if not X_list:
+            print(f"  No windows for class={category}")
+            continue
+
+        X_class = np.concatenate(X_list, axis=0)
+        y_class = np.concatenate(y_list, axis=0)
+
+        n = len(X_class)
+        indices = np.arange(n)
+        rng.shuffle(indices)
+
+        n_val = int(n * val_ratio)
+
+        val_idx = indices[:n_val]
+        train_idx = indices[n_val:]
+
+        X_train_class = X_class[train_idx]
+        y_train_class = y_class[train_idx]
+
+        X_val_class = X_class[val_idx]
+        y_val_class = y_class[val_idx]
+
+        train_class_dir = train_raw_dir / category
+        val_class_dir = val_raw_dir / category
+
+        train_class_dir.mkdir(parents=True, exist_ok=True)
+        val_class_dir.mkdir(parents=True, exist_ok=True)
+
+        np.savez_compressed(
+            train_class_dir / f"{category}_train_raw.npz",
+            X=X_train_class.astype(np.float32),
+            y=y_train_class.astype(np.int64)
+        )
+
+        np.savez_compressed(
+            val_class_dir / f"{category}_val_raw.npz",
+            X=X_val_class.astype(np.float32),
+            y=y_val_class.astype(np.int64)
+        )
+
+        print(
+            f"  Saved {category}: "
+            f"train={X_train_class.shape}, val={X_val_class.shape}, "
+            f"train_labels={np.bincount(y_train_class, minlength=2)}, "
+            f"val_labels={np.bincount(y_val_class, minlength=2)}"
+        )
+
+        del X_class, y_class
+        del X_train_class, y_train_class
+        del X_val_class, y_val_class
+        del X_list, y_list
 
 
 def safe_stem(file_path: Path) -> str:
@@ -187,20 +215,28 @@ def collect_all_files_by_class(
 output_dir = Path("processed")
 output_dir.mkdir(exist_ok=True)
 
+categories = [
+    "advanced",
+    "benign",
+    "dos",
+    "ethernet",
+    "fuzzing",
+    "replay",
+    "spoofing",
+    "uds",
+    "v_mode"
+]
 
-preprocess_and_save_file_list_by_class(
-    train_files_by_class,
-    split_name="train_raw",
-    output_dir=output_dir,
-    window_size=64,
-    step_size=64,
-    max_lines=None
+train_files_by_class = collect_all_files_by_class(
+    base_dir="CAN_train/CAN",
+    categories=categories
 )
 
-preprocess_and_save_file_list_by_class(
-    val_files_by_class,
-    split_name="val_raw",
+preprocess_train_with_window_level_split(
+    train_files_by_class=train_files_by_class,
     output_dir=output_dir,
+    val_ratio=0.2,
+    seed=42,
     window_size=64,
     step_size=64,
     max_lines=None
@@ -212,7 +248,7 @@ test_files_by_class = collect_all_files_by_class(
 )
 
 preprocess_and_save_file_list_by_class(
-    test_files_by_class,
+    files_by_class=test_files_by_class,
     split_name="test_raw",
     output_dir=output_dir,
     window_size=64,
