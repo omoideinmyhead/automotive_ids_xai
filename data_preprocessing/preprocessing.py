@@ -288,8 +288,18 @@ def collect_all_files_by_class(
     return files_by_class
 
 
-output_dir = Path("processed")
-output_dir.mkdir(exist_ok=True)
+# output_dir = Path("processed")
+# output_dir.mkdir(exist_ok=True)
+
+# Use the fast node-local storage for preprocessing
+raw_dir = Path("/local/s3446778/thesis-data/raw")
+
+train_data_dir = raw_dir / "CAN_train" / "CAN"
+test_data_dir = raw_dir / "CAN_test" / "CAN"
+
+# Save intermediate and processed results on local storage
+output_dir = Path("/local/s3446778/thesis-data/processed")
+output_dir.mkdir(parents=True, exist_ok=True)
 
 categories = [
     "advanced",
@@ -304,7 +314,7 @@ categories = [
 ]
 
 train_files_by_class = collect_all_files_by_class(
-    base_dir="CAN_train/CAN",
+    base_dir="train_data_dir",
     categories=categories
 )
 
@@ -318,7 +328,7 @@ preprocess_train_with_window_level_split(
 )
 
 test_files_by_class = collect_all_files_by_class(
-    base_dir="CAN_test/CAN",
+    base_dir="test_data_dir",
     categories=categories
 )
 
