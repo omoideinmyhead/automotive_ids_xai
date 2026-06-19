@@ -30,85 +30,141 @@ def preprocess_trace_file(
     return X_windows, y_windows
 
 
-def preprocess_train_with_message_level_split(
+def split_indices_stratified_by_label(
+    y: np.ndarray,
+    val_ratio: float,
+    rng: np.random.Generator
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Stratified split by binary window label.
+    This helps keep benign/malicious ratio similar in train and validation.
+    """
+    train_indices = []
+    val_indices = []
+
+    for label in np.unique(y):
+        label_indices = np.where(y == label)[0]
+        rng.shuffle(label_indices)
+
+        if len(label_indices) <= 1:
+            # Too few samples: keep it in training
+            train_indices.append(label_indices)
+            continue
+
+        n_val = int(round(len(label_indices) * val_ratio))
+
+        # Make sure both train and val get at least one sample if possible
+        n_val = max(1, n_val)
+        n_val = min(n_val, len(label_indices) - 1)
+
+        val_indices.append(label_indices[:n_val])
+        train_indices.append(label_indices[n_val:])
+
+    train_indices = np.concatenate(train_indices)
+    val_indices = np.concatenate(val_indices)
+
+    rng.shuffle(train_indices)
+    rng.shuffle(val_indices)
+
+    return train_indices, val_indices
+
+
+def preprocess_train_with_window_level_split(
     train_files_by_class: dict[str, list[Path]],
     output_dir: str | Path,
     val_ratio: float = 0.2,
     window_size: int = 64,
-    step_size: int = 16,
-    max_lines: int | None = None
+    step_size: int = 64,
+    max_lines: int | None = None,
+    random_seed: int = 42
 ):
+    """
+    First convert all training log files into windows.
+    Then split the generated windows into train/validation sets.
+
+    Output structure:
+        processed_window_split/
+            train_raw/
+                benign/
+                    benign_train_raw.npz
+                dos/
+                    dos_train_raw.npz
+                ...
+            val_raw/
+                benign/
+                    benign_val_raw.npz
+                dos/
+                    dos_val_raw.npz
+                ...
+    """
+
+    if step_size != window_size:
+        print(
+            f"[Warning] step_size ({step_size}) is not equal to "
+            f"window_size ({window_size}). This may create overlapping windows."
+        )
+
     output_dir = Path(output_dir)
 
     train_raw_dir = output_dir / "train_raw"
     val_raw_dir = output_dir / "val_raw"
 
+    rng = np.random.default_rng(random_seed)
+
     for category, files in train_files_by_class.items():
         print(f"\nProcessing class={category}, files={len(files)}")
 
-        X_train_list = []
-        y_train_list = []
-        X_val_list = []
-        y_val_list = []
+        X_all_list = []
+        y_all_list = []
 
         for file_path in files:
-            print(f"  Parsing and splitting trace: {file_path.name}")
+            print(f"  Parsing and windowing trace: {file_path.name}")
 
-            df = parse_can_log(file_path, max_lines=max_lines)
+            X_file, y_file = preprocess_trace_file(
+                file_path=file_path,
+                category=category,
+                window_size=window_size,
+                step_size=step_size,
+                max_lines=max_lines
+            )
 
-            if df.empty:
+            if len(X_file) == 0:
                 print("    Empty, skipped.")
                 continue
 
-            df["category"] = category
-            df = df.sort_values("timestamp").reset_index(drop=True)
-
-            n_total = len(df)
-            n_train = int(n_total * (1 - val_ratio))
-
-            df_train = df.iloc[:n_train].copy()
-            df_val = df.iloc[n_train:].copy()
-
-            X_train_file, y_train_file = build_windows(
-                df_train,
-                window_size=window_size,
-                step_size=step_size
-            )
-
-            X_val_file, y_val_file = build_windows(
-                df_val,
-                window_size=window_size,
-                step_size=step_size
-            )
-
-            if len(X_train_file) > 0:
-                X_train_list.append(X_train_file)
-                y_train_list.append(y_train_file)
-
-            if len(X_val_file) > 0:
-                X_val_list.append(X_val_file)
-                y_val_list.append(y_val_file)
+            X_all_list.append(X_file)
+            y_all_list.append(y_file)
 
             print(
-                f"    trace train={X_train_file.shape}, "
-                f"val={X_val_file.shape}, "
-                f"train_labels={np.bincount(y_train_file, minlength=2)}, "
-                f"val_labels={np.bincount(y_val_file, minlength=2)}"
+                f"    windows={X_file.shape}, "
+                f"labels={np.bincount(y_file, minlength=2)}"
             )
 
-            del df, df_train, df_val
-            del X_train_file, y_train_file
-            del X_val_file, y_val_file
+            del X_file, y_file
 
-        if not X_train_list or not X_val_list:
-            print(f"  No train/val windows for class={category}")
+        if not X_all_list:
+            print(f"  No windows for class={category}")
             continue
 
-        X_train = np.concatenate(X_train_list, axis=0)
-        y_train = np.concatenate(y_train_list, axis=0)
+        X_all = np.concatenate(X_all_list, axis=0)
+        y_all = np.concatenate(y_all_list, axis=0)
 
-        X_val = np.concatenate(X_val_list, axis=0)
-        y_val = np.concatenate(y_val_list, axis=0)
+        print(
+            f"  All windows for {category}: "
+            f"X={X_all.shape}, labels={np.bincount(y_all, minlength=2)}"
+        )
+
+        train_indices, val_indices = split_indices_stratified_by_label(
+            y=y_all,
+            val_ratio=val_ratio,
+            rng=rng
+        )
+
+        X_train = X_all[train_indices]
+        y_train = y_all[train_indices]
+
+        X_val = X_all[val_indices]
+        y_val = y_all[val_indices]
 
         train_class_dir = train_raw_dir / category
         val_class_dir = val_raw_dir / category
@@ -135,9 +191,9 @@ def preprocess_train_with_message_level_split(
             f"val_labels={np.bincount(y_val, minlength=2)}"
         )
 
+        del X_all, y_all
         del X_train, y_train, X_val, y_val
-        del X_train_list, y_train_list
-        del X_val_list, y_val_list
+        del X_all_list, y_all_list
 
 
 def safe_stem(file_path: Path) -> str:
@@ -252,12 +308,12 @@ train_files_by_class = collect_all_files_by_class(
     categories=categories
 )
 
-preprocess_train_with_message_level_split(
+preprocess_train_with_window_level_split(
     train_files_by_class=train_files_by_class,
     output_dir=output_dir,
     val_ratio=0.2,
     window_size=64,
-    step_size=16,
+    step_size=64,
     max_lines=None
 )
 
