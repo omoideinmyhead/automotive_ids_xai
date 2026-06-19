@@ -314,7 +314,7 @@ categories = [
 ]
 
 train_files_by_class = collect_all_files_by_class(
-    base_dir="train_data_dir",
+    base_dir=train_data_dir,
     categories=categories
 )
 
@@ -328,7 +328,7 @@ preprocess_train_with_window_level_split(
 )
 
 test_files_by_class = collect_all_files_by_class(
-    base_dir="test_data_dir",
+    base_dir=test_data_dir,
     categories=categories
 )
 
