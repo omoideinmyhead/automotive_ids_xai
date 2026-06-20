@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+import random
 import numpy as np
 import torch
 import torch.nn as nn
@@ -37,7 +38,7 @@ def evaluate(model, dataloader, device, criterion):
             loss = criterion(logits, y)
 
             probs = torch.sigmoid(logits)
-            preds = (probs >= 0.2).long()
+            preds = (probs >= 0.5).long()
 
             total_loss += loss.item() * X.size(0)
 
@@ -95,7 +96,18 @@ def evaluate(model, dataloader, device, criterion):
     return metrics
 
 
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
 def train(args):
+    set_seed(args.seed)
+
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     print(f"Using device: {device}")
 
@@ -109,22 +121,6 @@ def train(args):
     print(f"Val size: {len(val_dataset)}")
     print(f"Train files: {len(train_dataset.files)}")
     print(f"Val files: {len(val_dataset.files)}")
-
-    # train_loader = DataLoader(
-    #     train_dataset,
-    #     batch_size=args.batch_size,
-    #     shuffle=True,
-    #     num_workers=args.num_workers,
-    #     pin_memory=(device.type == "cuda")
-    # )
-
-    # val_loader = DataLoader(
-    #     val_dataset,
-    #     batch_size=args.batch_size,
-    #     shuffle=False,
-    #     num_workers=args.num_workers,
-    #     pin_memory=(device.type == "cuda")
-    # )
 
     loader_kwargs = {
     "batch_size": args.batch_size,
@@ -140,15 +136,25 @@ def train(args):
             }
         )
 
+    # train_loader = DataLoader(
+    #     train_dataset,
+    #     shuffle=True,
+    #     **loader_kwargs,
+    # )
+
+    generator = torch.Generator()
+    generator.manual_seed(args.seed)
+
     train_loader = DataLoader(
         train_dataset,
         shuffle=True,
+        generator=generator,
         **loader_kwargs,
     )
 
     val_loader = DataLoader(
         val_dataset,
-        shuffle=True,
+        shuffle=False,
         **loader_kwargs,
     )
 
