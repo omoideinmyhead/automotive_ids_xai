@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support, confusion_matrix
 from tqdm import tqdm
 
-from dataloader import NpzWindowDataset
+from dataloader import NpyMmapWindowDataset
 from CNN_model import DilatedCAN1DCNN
 
 
@@ -22,8 +22,16 @@ def evaluate(model, dataloader, device, criterion):
 
     with torch.no_grad():
         for X, y in dataloader:
-            X = X.to(device)
-            y = y.to(device).float()
+            X = X.to(
+                device,
+                non_blocking=True,
+            )
+
+            y = y.to(
+                device,
+                dtype=torch.float32,
+                non_blocking=True,
+            )
 
             logits = model(X)
             loss = criterion(logits, y)
@@ -91,28 +99,57 @@ def train(args):
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     print(f"Using device: {device}")
 
-    train_dataset = NpzWindowDataset(args.train_npz)
-    val_dataset = NpzWindowDataset(args.val_npz)
+    # train_dataset = NpzWindowDataset(args.train_npz)
+    # val_dataset = NpzWindowDataset(args.val_npz)
+
+    train_dataset = NpyMmapWindowDataset(args.train_npy)
+    val_dataset = NpyMmapWindowDataset(args.val_npy)
 
     print(f"Train size: {len(train_dataset)}")
     print(f"Val size: {len(val_dataset)}")
     print(f"Train files: {len(train_dataset.files)}")
     print(f"Val files: {len(val_dataset.files)}")
 
+    # train_loader = DataLoader(
+    #     train_dataset,
+    #     batch_size=args.batch_size,
+    #     shuffle=True,
+    #     num_workers=args.num_workers,
+    #     pin_memory=(device.type == "cuda")
+    # )
+
+    # val_loader = DataLoader(
+    #     val_dataset,
+    #     batch_size=args.batch_size,
+    #     shuffle=False,
+    #     num_workers=args.num_workers,
+    #     pin_memory=(device.type == "cuda")
+    # )
+
+    loader_kwargs = {
+    "batch_size": args.batch_size,
+    "num_workers": args.num_workers,
+    "pin_memory": device.type == "cuda",
+    }
+
+    if args.num_workers > 0:
+        loader_kwargs.update(
+            {
+                "persistent_workers": True,
+                "prefetch_factor": 2,
+            }
+        )
+
     train_loader = DataLoader(
         train_dataset,
-        batch_size=args.batch_size,
         shuffle=True,
-        num_workers=args.num_workers,
-        pin_memory=(device.type == "cuda")
+        **loader_kwargs,
     )
 
     val_loader = DataLoader(
         val_dataset,
-        batch_size=args.batch_size,
-        shuffle=False,
-        num_workers=args.num_workers,
-        pin_memory=(device.type == "cuda")
+        shuffle=True,
+        **loader_kwargs,
     )
 
     model = DilatedCAN1DCNN(
@@ -159,8 +196,16 @@ def train(args):
         progress = tqdm(train_loader, desc=f"Epoch {epoch}/{args.epochs}")
 
         for X, y in progress:
-            X = X.to(device)
-            y = y.to(device).float()
+            X = X.to(
+                device,
+                non_blocking=True,
+            )
+
+            y = y.to(
+                device,
+                dtype=torch.float32,
+                non_blocking=True,
+            )
 
             optimizer.zero_grad()
 
@@ -248,8 +293,19 @@ def train(args):
 def main():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--train_npz", type=str, default="processed/train")
-    parser.add_argument("--val_npz", type=str, default="processed/val")
+    parser.add_argument("--seed", type=int, default=42)
+    # parser.add_argument("--train_npz", type=str, default="processed/train")
+    # parser.add_argument("--val_npz", type=str, default="processed/val")
+    parser.add_argument(
+        "--train_npy",
+        type=str,
+        default="processed_npy/train",
+    )
+    parser.add_argument(
+        "--val_npy",
+        type=str,
+        default="processed_npy/val",
+    )
     parser.add_argument("--output_dir", type=str, default="outputs/cnn_baseline")
 
     parser.add_argument("--in_channels", type=int, default=73)
@@ -260,7 +316,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight_decay", type=float, default=1e-4)
-    parser.add_argument("--num_workers", type=int, default=0)
+    parser.add_argument("--num_workers", type=int, default=2)
     parser.add_argument("--cpu", action="store_true")
 
     parser.add_argument("--patience", type=int, default=10)
