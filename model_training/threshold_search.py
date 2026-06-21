@@ -1,190 +1,247 @@
 import argparse
+import csv
 import json
 from pathlib import Path
 
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from sklearn.metrics import (
-    precision_recall_fscore_support,
-    confusion_matrix,
-    accuracy_score,
-)
+from tqdm import tqdm
 
-from dataloader import NpzWindowDataset
+from dataloader import NpyMmapWindowDataset
 from CNN_model import DilatedCAN1DCNN
 
 
-def compute_metrics(labels, probs, threshold):
-    preds = (probs >= threshold).astype(int)
+def safe_div(numerator, denominator):
+    return numerator / denominator if denominator > 0 else 0.0
 
-    acc = accuracy_score(labels, preds)
 
-    # per-class metrics: class 0 = benign, class 1 = attack
-    precision_per_class, recall_per_class, f1_per_class, support = precision_recall_fscore_support(
-        labels,
-        preds,
-        labels=[0, 1],
-        zero_division=0
+def calculate_metrics(labels, probabilities, threshold):
+    predictions = probabilities >= threshold
+    positives = labels == 1
+    negatives = ~positives
+
+    tp = int(np.sum(predictions & positives))
+    fp = int(np.sum(predictions & negatives))
+    fn = int(np.sum((~predictions) & positives))
+    tn = int(np.sum((~predictions) & negatives))
+
+    attack_precision = safe_div(tp, tp + fp)
+    attack_recall = safe_div(tp, tp + fn)
+    attack_f1 = safe_div(
+        2 * attack_precision * attack_recall,
+        attack_precision + attack_recall,
     )
 
-    precision_macro, recall_macro, f1_macro, _ = precision_recall_fscore_support(
-        labels,
-        preds,
-        average="macro",
-        zero_division=0
+    benign_precision = safe_div(tn, tn + fn)
+    benign_recall = safe_div(tn, tn + fp)
+    benign_f1 = safe_div(
+        2 * benign_precision * benign_recall,
+        benign_precision + benign_recall,
     )
-
-    precision_attack, recall_attack, f1_attack, _ = precision_recall_fscore_support(
-        labels,
-        preds,
-        average="binary",
-        zero_division=0
-    )
-
-    cm = confusion_matrix(labels, preds, labels=[0, 1])
-    tn, fp, fn, tp = cm.ravel()
-
-    fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-    fnr = fn / (fn + tp) if (fn + tp) > 0 else 0.0
 
     return {
         "threshold": float(threshold),
-        "accuracy": float(acc),
-
-        "benign_precision": float(precision_per_class[0]),
-        "benign_recall": float(recall_per_class[0]),
-        "benign_f1": float(f1_per_class[0]),
-
-        "attack_precision": float(precision_attack),
-        "attack_recall": float(recall_attack),
-        "attack_f1": float(f1_attack),
-
-        "macro_precision": float(precision_macro),
-        "macro_recall": float(recall_macro),
-        "macro_f1": float(f1_macro),
-
-        "fpr": float(fpr),
-        "fnr": float(fnr),
-
-        "tn": int(tn),
-        "fp": int(fp),
-        "fn": int(fn),
-        "tp": int(tp),
+        "accuracy": safe_div(tp + tn, tp + tn + fp + fn),
+        "attack_precision": attack_precision,
+        "attack_recall": attack_recall,
+        "attack_f1": attack_f1,
+        "macro_precision": (attack_precision + benign_precision) / 2,
+        "macro_recall": (attack_recall + benign_recall) / 2,
+        "macro_f1": (attack_f1 + benign_f1) / 2,
+        "fpr": safe_div(fp, fp + tn),
+        "fnr": safe_div(fn, fn + tp),
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+        "tp": tp,
     }
+
+
+def collect_predictions(model, dataloader, device):
+    model.eval()
+
+    probability_batches = []
+    label_batches = []
+
+    with torch.no_grad():
+        for X, y in tqdm(dataloader, desc="Validation inference"):
+            X = X.to(device, non_blocking=True)
+
+            logits = model(X)
+
+            if logits.ndim == 2 and logits.shape[1] == 1:
+                logits = logits.squeeze(1)
+
+            if logits.ndim != 1:
+                raise RuntimeError(
+                    f"Unexpected logits shape: {logits.shape}"
+                )
+
+            probabilities = torch.sigmoid(logits)
+
+            probability_batches.append(
+                probabilities.cpu().numpy()
+            )
+            label_batches.append(
+                y.numpy().astype(np.int64)
+            )
+
+    return (
+        np.concatenate(probability_batches),
+        np.concatenate(label_batches),
+    )
+
+
+def search_thresholds(labels, probabilities):
+    # First perform a coarse search.
+    coarse_thresholds = np.arange(0.01, 1.00, 0.01)
+
+    coarse_results = [
+        calculate_metrics(labels, probabilities, threshold)
+        for threshold in coarse_thresholds
+    ]
+
+    coarse_best = max(
+        coarse_results,
+        key=lambda result: result["macro_f1"],
+    )
+
+    # Then perform a finer search around the coarse optimum.
+    lower = max(0.001, coarse_best["threshold"] - 0.03)
+    upper = min(0.999, coarse_best["threshold"] + 0.03)
+
+    fine_thresholds = np.arange(
+        lower,
+        upper + 0.0005,
+        0.001,
+    )
+
+    fine_results = [
+        calculate_metrics(labels, probabilities, threshold)
+        for threshold in fine_thresholds
+    ]
+
+    best_result = max(
+        fine_results,
+        key=lambda result: result["macro_f1"],
+    )
+
+    return coarse_results + fine_results, best_result
 
 
 def main():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--val_npz", type=str, default="processed/val")
-    parser.add_argument("--checkpoint", type=str, default="outputs/dilated_cnn_avgmax/best_basic_cnn.pt")
-    parser.add_argument("--batch_size", type=int, default=256)
-    parser.add_argument("--num_workers", type=int, default=0)
-    parser.add_argument("--output_dir", type=str, default="outputs/threshold_search")
-    parser.add_argument("--cpu", action="store_true")
+    parser.add_argument(
+        "--checkpoint",
+        type=str,
+        required=True,
+    )
+    parser.add_argument(
+        "--val_npy",
+        type=str,
+        default="../processed_npy/val",
+    )
+    parser.add_argument(
+        "--output_dir",
+        type=str,
+        default="/home/ubuntu/outputs/cnn_baseline/threshold_search",
+    )
+    parser.add_argument(
+        "--batch_size",
+        type=int,
+        default=256,
+    )
+    parser.add_argument(
+        "--num_workers",
+        type=int,
+        default=2,
+    )
 
     args = parser.parse_args()
 
-    device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
+    device = torch.device(
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
     print(f"Using device: {device}")
 
-    dataset = NpzWindowDataset(args.val_npz)
-    loader = DataLoader(
-        dataset,
-        batch_size=args.batch_size,
-        shuffle=False,
-        num_workers=args.num_workers,
-        pin_memory=(device.type == "cuda")
+    checkpoint = torch.load(
+        args.checkpoint,
+        map_location=device,
+        weights_only=False,
     )
 
-    checkpoint = torch.load(
-    args.checkpoint,
-    map_location=device,
-    weights_only=False
-    )
-    model_args = checkpoint["args"]
+    training_args = checkpoint["args"]
 
     model = DilatedCAN1DCNN(
-        in_channels=model_args["in_channels"],
-        hidden_channels=model_args["hidden_channels"],
-        dropout=model_args["dropout"]
+        in_channels=training_args.get("in_channels", 73),
+        hidden_channels=training_args.get("hidden_channels", 64),
+        dropout=training_args.get("dropout", 0.3),
     ).to(device)
 
     model.load_state_dict(checkpoint["model_state_dict"])
-    model.eval()
 
-    print(f"Loaded checkpoint: {args.checkpoint}")
-    print(f"Checkpoint epoch: {checkpoint.get('epoch')}")
-    print(f"Best val macro/F1 from training: {checkpoint.get('best_val_f1')}")
+    dataset = NpyMmapWindowDataset(args.val_npy)
 
-    all_probs = []
-    all_labels = []
+    loader_kwargs = {
+        "batch_size": args.batch_size,
+        "shuffle": False,
+        "num_workers": args.num_workers,
+        "pin_memory": device.type == "cuda",
+    }
 
-    with torch.no_grad():
-        for X, y in loader:
-            X = X.to(device)
-
-            logits = model(X)
-            probs = torch.sigmoid(logits)
-
-            all_probs.append(probs.cpu().numpy())
-            all_labels.append(y.numpy())
-
-    probs = np.concatenate(all_probs)
-    labels = np.concatenate(all_labels).astype(int)
-
-    print(f"Labels count: benign={(labels == 0).sum()}, attack={(labels == 1).sum()}")
-    print(f"Prob stats:")
-    print(f"  min={probs.min():.4f}")
-    print(f"  max={probs.max():.4f}")
-    print(f"  mean={probs.mean():.4f}")
-    print(f"  median={np.median(probs):.4f}")
-
-    thresholds = np.arange(0.05, 0.96, 0.05)
-
-    results = []
-    for threshold in thresholds:
-        metrics = compute_metrics(labels, probs, threshold)
-        results.append(metrics)
-
-        print(
-            f"thr={threshold:.2f} | "
-            f"macro_f1={metrics['macro_f1']:.4f} | "
-            f"attack_f1={metrics['attack_f1']:.4f} | "
-            f"attack_rec={metrics['attack_recall']:.4f} | "
-            f"attack_prec={metrics['attack_precision']:.4f} | "
-            f"FPR={metrics['fpr']:.4f} | "
-            f"FNR={metrics['fnr']:.4f}"
+    if args.num_workers > 0:
+        loader_kwargs.update(
+            persistent_workers=True,
+            prefetch_factor=2,
         )
 
-    best_by_macro_f1 = max(results, key=lambda x: x["macro_f1"])
-    best_by_attack_f1 = max(results, key=lambda x: x["attack_f1"])
+    dataloader = DataLoader(dataset, **loader_kwargs)
 
-    print("\nBest by macro F1:")
-    print(json.dumps(best_by_macro_f1, indent=2))
+    probabilities, labels = collect_predictions(
+        model,
+        dataloader,
+        device,
+    )
 
-    print("\nBest by attack F1:")
-    print(json.dumps(best_by_attack_f1, indent=2))
+    results, best_result = search_thresholds(
+        labels,
+        probabilities,
+    )
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    output_path = output_dir / "val_threshold_search.json"
-    with open(output_path, "w") as f:
-        json.dump(
-            {
-                "checkpoint": args.checkpoint,
-                "val_path": args.val_npz,
-                "results": results,
-                "best_by_macro_f1": best_by_macro_f1,
-                "best_by_attack_f1": best_by_attack_f1,
-            },
-            f,
-            indent=2
-        )
+    # Save predictions so threshold search does not require
+    # repeating model inference.
+    np.savez_compressed(
+        output_dir / "validation_predictions.npz",
+        probabilities=probabilities.astype(np.float32),
+        labels=labels.astype(np.uint8),
+    )
 
-    print(f"\nSaved threshold search results to: {output_path}")
+    with (output_dir / "threshold_results.csv").open(
+        "w",
+        newline="",
+    ) as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=results[0].keys(),
+        )
+        writer.writeheader()
+        writer.writerows(results)
+
+    with (output_dir / "best_threshold.json").open("w") as file:
+        json.dump(best_result, file, indent=2)
+
+    print("\nBest validation threshold")
+    print("=" * 60)
+
+    for name, value in best_result.items():
+        print(f"{name}: {value}")
+
+    print("=" * 60)
 
 
 if __name__ == "__main__":
