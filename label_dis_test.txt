@@ -1,0 +1,380 @@
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/advanced$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/advanced/counting-labels.py
+Found 3 file(s).
+
+File: Advanced-ReverseDriving-University-GearSwitch-NA.log
+------------------------------------------------------------
+Total lines read:      751496
+Valid labeled lines:   751496
+Malformed lines:       0
+R non-malicious:           751453  ( 99.99%)
+T malicious:                   43  (  0.01%)
+
+File: Advanced-SlowDriving-University-ICWarningLights-NA_2.log
+------------------------------------------------------------
+Total lines read:      399184
+Valid labeled lines:   399184
+Malformed lines:       0
+R non-malicious:           398553  ( 99.84%)
+T malicious:                  631  (  0.16%)
+
+File: Advanced-SlowDriving-University-Indicator-NA_2.log
+------------------------------------------------------------
+Total lines read:      755346
+Valid labeled lines:   755346
+Malformed lines:       0
+R non-malicious:           755301  ( 99.99%)
+T malicious:                   45  (  0.01%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      1906026
+Valid labeled lines:   1906026
+Malformed lines:       0
+R non-malicious:          1905307  ( 99.96%)
+T malicious:                  719  (  0.04%)
+
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/benign$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/benign/counting-labels.py
+Found 5 file(s).
+
+File: Benign-ReverseDriving-University-NA-NA_2.log
+------------------------------------------------------------
+Total lines read:      754886
+Valid labeled lines:   754886
+Malformed lines:       0
+R non-malicious:           754886  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Benign-SlowDriving-University-NA-NA_2.log
+------------------------------------------------------------
+Total lines read:      753080
+Valid labeled lines:   753080
+Malformed lines:       0
+R non-malicious:           753080  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Benign-Standstill-University-NA-IVI_Update.log
+------------------------------------------------------------
+Total lines read:      850878
+Valid labeled lines:   850878
+Malformed lines:       0
+R non-malicious:           850878  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Benign-Standstill-University-NA-T1_RecognizeCar.log
+------------------------------------------------------------
+Total lines read:      282980
+Valid labeled lines:   282980
+Malformed lines:       0
+R non-malicious:           282980  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Benign-Standstill-University-NA-T2_ReadHVBatteryCheck.log
+------------------------------------------------------------
+Total lines read:      456070
+Valid labeled lines:   456070
+Malformed lines:       0
+R non-malicious:           456070  (100.00%)
+T malicious:                    0  (  0.00%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      3097894
+Valid labeled lines:   3097894
+Malformed lines:       0
+R non-malicious:          3097894  (100.00%)
+T malicious:                    0  (  0.00%)
+
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/dos$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/dos/counting-labels.py
+Found 2 file(s).
+
+File: DoS-ReverseDriving-University-CAN7-NA.log
+------------------------------------------------------------
+Total lines read:      811591
+Valid labeled lines:   811591
+Malformed lines:       0
+R non-malicious:           752294  ( 92.69%)
+T malicious:                59297  (  7.31%)
+
+File: DoS-SlowDriving-University-IndicatorLeft-Flam_2.log
+------------------------------------------------------------
+Total lines read:      755386
+Valid labeled lines:   755386
+Malformed lines:       0
+R non-malicious:           754739  ( 99.91%)
+T malicious:                  647  (  0.09%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      1566977
+Valid labeled lines:   1566977
+Malformed lines:       0
+R non-malicious:          1507033  ( 96.17%)
+T malicious:                59944  (  3.83%)
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/ethernet$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/ethernet/counting-labels.py
+Found 5 file(s).
+
+File: Ethernet-ReverseDriving-University-RearCamera-ReplaceRTP_3.log
+------------------------------------------------------------
+Total lines read:      783407
+Valid labeled lines:   783407
+Malformed lines:       0
+R non-malicious:           783407  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Ethernet-Standstill-University-Emergency-Nmap_sS_p49000_50000_MACSpoofing_IPSpoofing_vlan4.log
+------------------------------------------------------------
+Total lines read:      2830581
+Valid labeled lines:   2830581
+Malformed lines:       0
+R non-malicious:          2830581  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Ethernet-Standstill-University-IVI-Nmap_sA_MACSpoofing_vlan3_1.log
+------------------------------------------------------------
+Total lines read:      1379124
+Valid labeled lines:   1379124
+Malformed lines:       0
+R non-malicious:          1379124  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Ethernet-Standstill-University-IVI-Nmap_sF_p49000_50000_IPSpoofing_vlan3.log
+------------------------------------------------------------
+Total lines read:      160516
+Valid labeled lines:   160516
+Malformed lines:       0
+R non-malicious:           160516  (100.00%)
+T malicious:                    0  (  0.00%)
+
+File: Ethernet-Standstill-University-IVI-RestAPI_Crash_vlan3.log
+------------------------------------------------------------
+Total lines read:      805376
+Valid labeled lines:   805376
+Malformed lines:       0
+R non-malicious:           805376  (100.00%)
+T malicious:                    0  (  0.00%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      5959004
+Valid labeled lines:   5959004
+Malformed lines:       0
+R non-malicious:          5959004  (100.00%)
+T malicious:                    0  (  0.00%)
+
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/fuzzing$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/fuzzing/counting-labels.py
+Found 3 file(s).
+
+File: Fuzzing-SlowDriving-University-CAN8-WholePayload_20ms.log
+------------------------------------------------------------
+Total lines read:      1581420
+Valid labeled lines:   1581420
+Malformed lines:       0
+R non-malicious:          1575405  ( 99.62%)
+T malicious:                 6015  (  0.38%)
+
+File: Fuzzing-SlowDriving-University-Sunroof-Signal.log
+------------------------------------------------------------
+Total lines read:      758694
+Valid labeled lines:   758694
+Malformed lines:       0
+R non-malicious:           757534  ( 99.85%)
+T malicious:                 1160  (  0.15%)
+
+File: Fuzzing-Standstill-University-CAN1-WholePayload_20ms.log
+------------------------------------------------------------
+Total lines read:      1522747
+Valid labeled lines:   1522747
+Malformed lines:       0
+R non-malicious:          1517070  ( 99.63%)
+T malicious:                 5677  (  0.37%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      3862861
+Valid labeled lines:   3862861
+Malformed lines:       0
+R non-malicious:          3850009  ( 99.67%)
+T malicious:                12852  (  0.33%)
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/replay$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/replay/counting-labels.py
+Found 3 file(s).
+
+File: Replay-FastDriving-DrivingSchool-GearSwitch-NA.log
+------------------------------------------------------------
+Total lines read:      1527151
+Valid labeled lines:   1527151
+Malformed lines:       0
+R non-malicious:          1515138  ( 99.21%)
+T malicious:                12013  (  0.79%)
+
+File: Replay-ReverseDriving-University-IndicatorLeft-NA.log
+------------------------------------------------------------
+Total lines read:      760075
+Valid labeled lines:   760075
+Malformed lines:       0
+R non-malicious:           759447  ( 99.92%)
+T malicious:                  628  (  0.08%)
+
+File: Replay-Standstill-DrivingSchool-CAN7-NA.log
+------------------------------------------------------------
+Total lines read:      860239
+Valid labeled lines:   860239
+Malformed lines:       0
+R non-malicious:           786443  ( 91.42%)
+T malicious:                73796  (  8.58%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      3147465
+Valid labeled lines:   3147465
+Malformed lines:       0
+R non-malicious:          3061028  ( 97.25%)
+T malicious:                86437  (  2.75%)
+
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/spoofing$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/spoofing/counting-labels.py
+Found 3 file(s).
+
+File: Spoofing-ReverseDriving-DrivingSchool-IndicatorLeft-NA.log
+------------------------------------------------------------
+Total lines read:      752521
+Valid labeled lines:   752521
+Malformed lines:       0
+R non-malicious:           752405  ( 99.98%)
+T malicious:                  116  (  0.02%)
+
+File: Spoofing-SlowDriving-University-GearSwitch-NA.log
+------------------------------------------------------------
+Total lines read:      751728
+Valid labeled lines:   751728
+Malformed lines:       0
+R non-malicious:           751612  ( 99.98%)
+T malicious:                  116  (  0.02%)
+
+File: Spoofing-SlowDriving-University-UnusedID-NA.log
+------------------------------------------------------------
+Total lines read:      750528
+Valid labeled lines:   750528
+Malformed lines:       0
+R non-malicious:           750412  ( 99.98%)
+T malicious:                  116  (  0.02%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      2254777
+Valid labeled lines:   2254777
+Malformed lines:       0
+R non-malicious:          2254429  ( 99.98%)
+T malicious:                  348  (  0.02%)
+
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/uds$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/uds/counting-labels.py
+Found 1 file(s).
+
+File: UDS-Standstill-University-NA-CaringCaribou_Auto_1.log
+------------------------------------------------------------
+Total lines read:      9797651
+Valid labeled lines:   9797651
+Malformed lines:       0
+R non-malicious:          9789137  ( 99.91%)
+T malicious:                 8514  (  0.09%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      9797651
+Valid labeled lines:   9797651
+Malformed lines:       0
+R non-malicious:          9789137  ( 99.91%)
+T malicious:                 8514  (  0.09%)
+
+
+
+
+jingya@thinkpad:~/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/v_mode$ /usr/bin/python3 /home/jingya/2025-2026/thesis_project/automotive_ids_xai/CAN_test/CAN/v_mode/counting-labels.py
+Found 3 file(s).
+
+File: Vmode-ReverseDriving-University-GearSwitch-Drop.log
+------------------------------------------------------------
+Total lines read:      1477990
+Valid labeled lines:   1477990
+Malformed lines:       0
+R non-malicious:          1457645  ( 98.62%)
+T malicious:                20345  (  1.38%)
+
+File: Vmode-Standstill-University-IndicatorLeft-ModifySignal_OriginalCRC.log
+------------------------------------------------------------
+Total lines read:      751650
+Valid labeled lines:   751650
+Malformed lines:       0
+R non-malicious:           750984  ( 99.91%)
+T malicious:                  666  (  0.09%)
+
+File: Vmode-Standstill-University-KeyFob-Delay.log
+------------------------------------------------------------
+Total lines read:      1037485
+Valid labeled lines:   1037485
+Malformed lines:       0
+R non-malicious:          1035313  ( 99.79%)
+T malicious:                 2172  (  0.21%)
+
+============================================================
+Overall distribution
+============================================================
+
+File: ALL FILES
+------------------------------------------------------------
+Total lines read:      3267125
+Valid labeled lines:   3267125
+Malformed lines:       0
+R non-malicious:          3243942  ( 99.29%)
+T malicious:                23183  (  0.71%)
