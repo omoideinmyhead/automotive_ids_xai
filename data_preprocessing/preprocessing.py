@@ -594,7 +594,6 @@ raw_dir = Path(
 train_data_dir = (
     raw_dir
     / "CAN_train"
-    / "CAN"
 )
 
 # Official test set
