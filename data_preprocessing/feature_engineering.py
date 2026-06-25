@@ -1,18 +1,44 @@
 import numpy as np
 import pandas as pd
-from parser import parse_can_log
 
 
-def hex_to_padded_bytes(hex_str: str, target_len: int) -> list[int]:
+NUM_INTERFACES = 10
+
+CAN_ID_START = 0
+CAN_ID_END = 4
+
+PAYLOAD_START = 4
+PAYLOAD_END = 68
+
+INTERFACE_START = 68
+INTERFACE_END = 78
+
+PROTOCOL_INDEX = 78
+PAYLOAD_LENGTH_INDEX = 79
+DELTA_SAME_INTERFACE_INDEX = 80
+DELTA_SAME_ID_INTERFACE_INDEX = 81
+
+DELTA_FEATURE_INDICES = [
+    DELTA_SAME_INTERFACE_INDEX,
+    DELTA_SAME_ID_INTERFACE_INDEX,
+]
+
+NUM_MESSAGE_FEATURES = 82
+
+
+def hex_to_padded_bytes(
+    hex_str: str,
+    target_len: int
+) -> list[int]:
     """
-    Convert hex string to byte list and pad/truncate to target_len.
+    Convert hex string to a byte list and pad/truncate
+    it to target_len.
     """
     if pd.isna(hex_str):
         hex_str = ""
 
     hex_str = str(hex_str)
 
-    # 如果长度是奇数，前面补一个 0，避免 bytes.fromhex 报错
     if len(hex_str) % 2 != 0:
         hex_str = "0" + hex_str
 
@@ -28,9 +54,10 @@ def hex_to_padded_bytes(hex_str: str, target_len: int) -> list[int]:
 
 def can_id_to_4bytes(can_id: str) -> list[int]:
     """
-    Convert CAN ID hex string to 4 bytes.
+    Convert CAN ID hex string to four bytes.
+
     Example:
-    '21B' -> [0, 0, 2, 27]
+        '21B' -> [0, 0, 2, 27]
     """
     value = int(can_id, 16)
 
@@ -41,68 +68,132 @@ def can_id_to_4bytes(can_id: str) -> list[int]:
         value & 0xFF,
     ]
 
-def dataframe_to_message_features(df: pd.DataFrame) -> np.ndarray:
+
+def interface_to_one_hot(
+    interface_num: int,
+    num_interfaces: int = NUM_INTERFACES
+) -> list[float]:
     """
-    Convert parsed CAN DataFrame to per-message feature matrix.
+    Convert can0-can9 interface number to a fixed
+    10-dimensional one-hot vector.
+    """
+    interface_num = int(interface_num)
+
+    if not 0 <= interface_num < num_interfaces:
+        raise ValueError(
+            f"Unexpected interface number {interface_num}. "
+            f"Expected 0-{num_interfaces - 1}."
+        )
+
+    one_hot = [0.0] * num_interfaces
+    one_hot[interface_num] = 1.0
+
+    return one_hot
+
+
+def dataframe_to_message_features(
+    df: pd.DataFrame
+) -> np.ndarray:
+    """
+    Convert parsed CAN DataFrame to per-message features.
+
+    Feature layout:
+        0:4    normalized CAN ID bytes
+        4:68   normalized payload bytes
+        68:78  interface one-hot
+        78     protocol
+        79     normalized payload length
+        80     delta on same interface
+        81     delta on same interface and CAN ID
 
     Output shape:
-        (num_messages, 73)
+        (num_messages, 82)
     """
-
     df = df.copy()
 
-    # 确保按照时间顺序排列
-    df = df.sort_values("timestamp").reset_index(drop=True)
+    df = df.sort_values(
+        "timestamp",
+        kind="stable"
+    ).reset_index(drop=True)
 
-    # interface 编码：can0 -> 0, can1 -> 1, can2 -> 2 ...
+    # can0 -> 0, can1 -> 1, ..., can9 -> 9
     df["interface_num"] = (
         df["interface"]
         .str.replace("can", "", regex=False)
         .astype(int)
     )
 
-    # protocol 编码：CAN_CC = 0, CAN_FD = 1
+    # CAN_CC -> 0, CAN_FD -> 1
     df["protocol_num"] = df["protocol"].map({
         "CAN_CC": 0,
-        "CAN_FD": 1
-    }).astype(int)
+        "CAN_FD": 1,
+    })
 
-    # delta 1: 和同一个 interface 上一条 message 的时间差
+    df["protocol_num"] = df["protocol_num"].astype(int)
+
     df["delta_same_interface"] = (
-        df.groupby("interface_num")["timestamp"]
+        df.groupby("interface_num", sort=False)["timestamp"]
         .diff()
         .fillna(0.0)
     )
 
-    # delta 2: 和同一个 interface + same CAN ID 上一条 message 的时间差
     df["delta_same_id_interface"] = (
-        df.groupby(["interface_num", "can_id"])["timestamp"]
+        df.groupby(
+            ["interface_num", "can_id"],
+            sort=False
+        )["timestamp"]
         .diff()
         .fillna(0.0)
     )
 
     feature_rows = []
 
-    for _, row in df.iterrows():
-        id_bytes = can_id_to_4bytes(row["can_id"])
-        payload_bytes = hex_to_padded_bytes(row["data"], target_len=64)
-
-        hand_features = [
-            row["interface_num"],
-            row["protocol_num"],
-            # normalize payload length to range 0-1
-            row["payload_length"] / 64.0,
-            row["delta_same_interface"],
-            row["delta_same_id_interface"],
+    for row in df.itertuples(index=False):
+        # Fixed-range Min-Max scaling:
+        # byte value [0,255] -> [0,1]
+        id_bytes = [
+            byte / 255.0
+            for byte in can_id_to_4bytes(row.can_id)
         ]
 
-        features = id_bytes + payload_bytes + hand_features
+        payload_bytes = [
+            byte / 255.0
+            for byte in hex_to_padded_bytes(
+                row.data,
+                target_len=64
+            )
+        ]
+
+        interface_one_hot = interface_to_one_hot(
+            row.interface_num
+        )
+
+        remaining_features = [
+            float(row.protocol_num),
+            float(row.payload_length) / 64.0,
+            float(row.delta_same_interface),
+            float(row.delta_same_id_interface),
+        ]
+
+        features = (
+            id_bytes
+            + payload_bytes
+            + interface_one_hot
+            + remaining_features
+        )
+
+        if len(features) != NUM_MESSAGE_FEATURES:
+            raise RuntimeError(
+                f"Expected {NUM_MESSAGE_FEATURES} features, "
+                f"got {len(features)}."
+            )
 
         feature_rows.append(features)
 
-    X_msg = np.array(feature_rows, dtype=np.float32)
-
-    return X_msg
+    return np.asarray(
+        feature_rows,
+        dtype=np.float32
+    ).reshape(-1, NUM_MESSAGE_FEATURES)
 
 
 # df = parse_can_log(
@@ -126,46 +217,70 @@ def build_windows(
     step_size: int = 64
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Convert parsed CAN DataFrame to train-ready CNN/TCN dataset.
+    Convert parsed CAN DataFrame to CNN/TCN windows.
 
     Output:
-        X_windows: shape (num_windows, 73, 64)
-        y_windows: shape (num_windows,)
+        X_windows: (num_windows, 82, window_size)
+        y_windows: (num_windows,)
     """
 
     df = df.copy()
-    df = df.sort_values("timestamp").reset_index(drop=True)
 
-    # map label "R" to 0 and "T" to 1
+    df = df.sort_values(
+        "timestamp",
+        kind="stable"
+    ).reset_index(drop=True)
+
     df["message_label"] = df["label"].map({
         "R": 0,
-        "T": 1
-    }).astype(int)
+        "T": 1,
+    })
+    
 
-    # X_msg: (num_messages, 73)
+    df["message_label"] = (
+        df["message_label"].astype(np.int64)
+    )
+
+    # Shape: (num_messages, 82)
     X_msg = dataframe_to_message_features(df)
 
-    y_msg = df["message_label"].to_numpy()
+    y_msg = df["message_label"].to_numpy(
+        dtype=np.int64
+    )
 
     X_windows = []
     y_windows = []
 
     num_messages = len(df)
 
-    for start in range(0, num_messages - window_size + 1, step_size):
+    for start in range(
+        0,
+        num_messages - window_size + 1,
+        step_size
+    ):
         end = start + window_size
 
-        # X window
-        X_window = X_msg[start:end].T   # (64, 73) -> (73, 64)
-        X_windows.append(X_window)
+        # (window_size, 82) -> (82, window_size)
+        X_window = X_msg[start:end].T
 
-        # y window
-        # 只要窗口里有一条 attack message，这个 window 就是 attack
         y_window = int(y_msg[start:end].max())
+
+        X_windows.append(X_window)
         y_windows.append(y_window)
 
-    X_windows = np.array(X_windows, dtype=np.float32)
-    y_windows = np.array(y_windows, dtype=np.int64)
+    X_windows = np.asarray(
+        X_windows,
+        dtype=np.float32
+    ).reshape(
+        -1,
+        NUM_MESSAGE_FEATURES,
+        window_size
+    )
+
+    y_windows = np.asarray(
+        y_windows,
+        dtype=np.int64
+    )
 
     return X_windows, y_windows
 
