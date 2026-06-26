@@ -33,7 +33,7 @@ def main():
     parser.add_argument(
         "--threshold",
         type=float,
-        default=0.895,
+        default=0.78,
     )
     parser.add_argument(
         "--batch_size",
