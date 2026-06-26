@@ -300,8 +300,6 @@ def main():
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--seed", type=int, default=42)
-    # parser.add_argument("--train_npz", type=str, default="processed/train")
-    # parser.add_argument("--val_npz", type=str, default="processed/val")
     parser.add_argument(
         "--train_npy",
         type=str,
@@ -314,7 +312,7 @@ def main():
     )
     parser.add_argument("--output_dir", type=str, default="outputs/cnn_baseline")
 
-    parser.add_argument("--in_channels", type=int, default=73)
+    parser.add_argument("--in_channels", type=int, default=82)
     parser.add_argument("--hidden_channels", type=int, default=64)
     parser.add_argument("--dropout", type=float, default=0.3)
 

@@ -6,7 +6,7 @@ class DilatedCAN1DCNN(nn.Module):
     Basic 1D CNN baseline for CAN window classification.
 
     Input:
-        x shape: (batch_size, 73, 64)
+        x shape: (batch_size, 82, 64)
 
     Output:
         logits shape: (batch_size,)
@@ -14,7 +14,7 @@ class DilatedCAN1DCNN(nn.Module):
 
     def __init__(
         self,
-        in_channels: int = 73,
+        in_channels: int = 82,
         hidden_channels: int = 64,
         dropout: float = 0.3
     ):

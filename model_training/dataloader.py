@@ -23,7 +23,7 @@ class NpyMmapWindowDataset(Dataset):
 
     Expected shapes:
 
-        X: (num_windows, 73, 64)
+        X: (num_windows, 82, 64)
         y: (num_windows,)
     """
 
