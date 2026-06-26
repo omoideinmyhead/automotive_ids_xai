@@ -141,7 +141,7 @@ def main():
     parser.add_argument(
         "--val_npy",
         type=str,
-        default="../processed_npy/val",
+        default="/opt/dlami/nvme/ubuntu/thesis-data/processed_npy/val",
     )
     parser.add_argument(
         "--output_dir",
@@ -175,7 +175,7 @@ def main():
     training_args = checkpoint["args"]
 
     model = DilatedCAN1DCNN(
-        in_channels=training_args.get("in_channels", 73),
+        in_channels=training_args.get("in_channels", 82),
         hidden_channels=training_args.get("hidden_channels", 64),
         dropout=training_args.get("dropout", 0.3),
     ).to(device)
