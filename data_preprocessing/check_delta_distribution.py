@@ -126,3 +126,20 @@ def summarize_normalized_delta(
     print(f"|z| > 3:  {above_3 / count}")
     print(f"|z| > 5:  {above_5 / count}")
     print(f"|z| > 10: {above_10 / count}")
+
+
+root = Path(
+    "/opt/dlami/nvme/ubuntu/thesis-data/processed_npy"
+)
+
+summarize_normalized_delta(
+    root / "train"
+)
+
+summarize_normalized_delta(
+    root / "val"
+)
+
+summarize_normalized_delta(
+    root / "test"
+)
