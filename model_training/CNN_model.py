@@ -64,7 +64,7 @@ class DilatedCAN1DCNN(nn.Module):
         )
 
     def forward(self, x):
-        # x: (batch, 73, 64)
+        # x: (batch, 82, 64)
         features = self.feature_extractor(x)    # (batch, 128, 64)
         pooled = self.pool(features)            # (batch, 128, 1)
         pooled = pooled.squeeze(-1)             # (batch, 128)

@@ -146,7 +146,7 @@ def main():
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="/home/ubuntu/outputs/cnn_baseline/threshold_search",
+        default="/home/ubuntu/outputs/threshold_search",
     )
     parser.add_argument(
         "--batch_size",
