@@ -232,7 +232,7 @@ def collect_all_files_by_class(
     return files_by_class
 
 
-output_dir = Path("local/s3446778/thesis-data/processed")
+output_dir = Path("/local/s3446778/thesis-data/processed")
 output_dir.mkdir(exist_ok=True)
 
 categories = [
@@ -248,7 +248,7 @@ categories = [
 ]
 
 train_files_by_class = collect_all_files_by_class(
-    base_dir="local/s3446778/thesis-data/raw/CAN_train",
+    base_dir="/local/s3446778/thesis-data/raw/CAN_train",
     categories=categories
 )
 
@@ -262,7 +262,7 @@ preprocess_train_with_message_level_split(
 )
 
 test_files_by_class = collect_all_files_by_class(
-    base_dir="local/s3446778/thesis-data/raw/CAN_test/CAN",
+    base_dir="/local/s3446778/thesis-data/raw/CAN_test/CAN",
     categories=categories
 )
 
