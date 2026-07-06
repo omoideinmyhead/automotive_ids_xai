@@ -111,9 +111,6 @@ def train(args):
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     print(f"Using device: {device}")
 
-    # train_dataset = NpzWindowDataset(args.train_npz)
-    # val_dataset = NpzWindowDataset(args.val_npz)
-
     train_dataset = NpyMmapWindowDataset(args.train_npy)
     val_dataset = NpyMmapWindowDataset(args.val_npy)
 
