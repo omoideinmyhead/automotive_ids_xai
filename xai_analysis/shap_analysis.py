@@ -138,7 +138,7 @@ def scan_predictions(data_root, model, device, threshold, batch_size):
         for start in range(0, len(y), batch_size):
             end = min(start + batch_size, len(y))
 
-            xb = np.asarray(X[start:end], dtype=np.float32)
+            xb = np.array(X[start:end], dtype=np.float32, order="C", copy=True,)
             xb = torch.from_numpy(xb).to(device)
 
             logits = model(xb)
@@ -228,6 +228,10 @@ def load_samples(df):
     """
     根据 x_path + local_idx 读取具体 window。
     输出 shape: (num_samples, 82, 64)
+
+    Important:
+        Each sample must be copied from the mmap before closing the mmap file.
+        Otherwise arrays may point to closed mmap memory and cause segmentation faults.
     """
     arrays = []
     cache = {}
@@ -245,14 +249,28 @@ def load_samples(df):
                 )
 
             X = cache[x_path]
-            x = np.asarray(X[local_idx], dtype=np.float32)
+
+            # Force a real writable copy detached from the mmap.
+            x = np.array(
+                X[local_idx],
+                dtype=np.float32,
+                order="C",
+                copy=True,
+            )
+
             arrays.append(x)
+
+        # Stack before closing mmap is also safe, but each x is already copied.
+        stacked = np.stack(arrays, axis=0).astype(
+            np.float32,
+            copy=False,
+        )
 
     finally:
         for array in cache.values():
             close_mmap(array)
 
-    return np.stack(arrays, axis=0).astype(np.float32)
+    return stacked
 
 
 # ============================================================
