@@ -3,6 +3,8 @@ CAN_train/
 CAN_test/
 CAN_val/
 processed/
+shap_outputs/
+trustee_outputs/
 *.log
 
 # python
