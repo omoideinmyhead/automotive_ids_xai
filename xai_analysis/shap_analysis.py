@@ -543,7 +543,7 @@ def main():
     # Load checkpoint
     # ----------------------------
     checkpoint_path = Path(args.checkpoint).expanduser()
-    checkpoint = torch.load(checkpoint_path, map_location=device)
+    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False,)
 
     ckpt_args = checkpoint.get("args", {})
 
