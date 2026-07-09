@@ -276,31 +276,51 @@ preprocess_and_save_file_list_by_class(
 )
 
 
-def fit_delta_scaler_from_saved_npz(train_raw_dir: str | Path):
+def fit_delta_scaler_from_saved_npz(
+    train_raw_dir: str | Path
+) -> tuple[np.ndarray, np.ndarray]:
     """
-    calculate delta features' mean and std values from train raw
-    
+    Calculate mean and std of log1p-transformed delta features
+    using only the raw training split.
+
+    Returns:
+        mean: shape (1, 2, 1)
+        std:  shape (1, 2, 1)
     """
     train_raw_dir = Path(train_raw_dir)
 
     values = []
 
-    for npz_path in train_raw_dir.glob("*/*.npz"):
-        data = np.load(npz_path)
-        X = data["X"]
+    npz_paths = sorted(train_raw_dir.glob("*/*.npz"))
 
-        delta = X[:, [80, 81], :]
-        delta = np.maximum(delta, 0)
-        delta_log = np.log1p(delta)
+    for npz_path in npz_paths:
+        with np.load(npz_path, allow_pickle=False) as data:
+            X = data["X"]
 
-        values.append(delta_log.reshape(2, -1))
+            if X.ndim != 3 or X.shape[1] <= 81:
+                raise ValueError(
+                    f"Unexpected X shape in {npz_path}: {X.shape}"
+                )
+
+            delta = X[:, [80, 81], :].astype(np.float64, copy=False)
+
+            delta = np.maximum(delta, 0.0)
+            delta_log = np.log1p(delta)
+
+            # (windows, 2, time)
+            # -> (2, windows, time)
+            # -> (2, all_values)
+            delta_flat = (delta_log.transpose(1, 0, 2).reshape(2, -1))
+
+            values.append(delta_flat)
 
     values = np.concatenate(values, axis=1)
 
-    mean = values.mean(axis=1).reshape(1, 2, 1)
-    std = values.std(axis=1).reshape(1, 2, 1)
+    mean = values.mean(axis=1, dtype=np.float64).reshape(1, 2, 1)
 
-    std = np.where(std == 0, 1.0, std)
+    std = values.std(axis=1, dtype=np.float64).reshape(1, 2, 1)
+
+    std = np.where(std < 1e-8, 1.0, std)
 
     return mean.astype(np.float32), std.astype(np.float32)
 
