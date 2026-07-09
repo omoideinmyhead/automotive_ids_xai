@@ -140,7 +140,7 @@ def dataframe_to_message_features(
     df["protocol_num"] = df["protocol_num"].astype(int)
 
     df["delta_same_interface"] = (
-        df.groupby("interface_num", sort=False)["timestamp"]
+        df.groupby("interface_num", sort=False)["timestamp_us"]
         .diff()
         .fillna(0.0)
     )
@@ -149,7 +149,7 @@ def dataframe_to_message_features(
         df.groupby(
             ["interface_num", "can_id"],
             sort=False
-        )["timestamp"]
+        )["timestamp_us"]
         .diff()
         .fillna(0.0)
     )
