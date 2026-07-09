@@ -116,6 +116,14 @@ def dataframe_to_message_features(
         kind="stable"
     ).reset_index(drop=True)
 
+    # Convert Unix timestamp from seconds to integer microseconds.
+    # Example:
+    # 1739618157.628053 seconds
+    # -> 1739618157628053 microseconds
+    df["timestamp_us"] = np.rint(
+        df["timestamp"].to_numpy(dtype=np.float64) * 1_000_000
+    ).astype(np.int64)
+
     # can0 -> 0, can1 -> 1, ..., can9 -> 9
     df["interface_num"] = (
         df["interface"]

@@ -1,0 +1,38 @@
+trustee natural fit 10k:
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/processed/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/processed/test \
+  --output-dir ~/trustee_outputs/test_natural_fit_10k \
+  --threshold 0.643 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 10 \
+  --num-stability-iter 3 \
+  --num-samples 2000
+  
+
+
+shap attack all categories:
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/processed/test \
+  --background_npy /opt/dlami/nvme/ubuntu/processed/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/attack_all_categories \
+  --threshold 0.643 \
+  --background_size 200 \
+  --explain_size 500 \
+  --target attack
+  
+  
+shap fn v_mode:
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/processed/test \
+  --background_npy /opt/dlami/nvme/ubuntu/processed/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/fn_v_mode \
+  --threshold 0.643 \
+  --background_size 200 \
+  --explain_size 500 \
+  --target fn \
+  --categories v_mode
