@@ -1,25 +1,119 @@
-trustee natural fit 10k:
+trustee natural fit 10k, 5-2-2000
 python -m xai_analysis.trustee_analysis \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
-  --fit-data-dir /opt/dlami/nvme/ubuntu/processed/train \
-  --eval-data-dir /opt/dlami/nvme/ubuntu/processed/test \
-  --output-dir ~/trustee_outputs/test_natural_fit_10k \
-  --threshold 0.643 \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter5_stab2 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 5 \
+  --num-stability-iter 2 \
+  --num-samples 2000
+
+
+
+trustee natural fit 10k, 10-3-2000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter10_stab3 \
+  --threshold 0.855 \
   --fit-samples 10000 \
   --eval-samples 10000 \
   --num-iter 10 \
   --num-stability-iter 3 \
   --num-samples 2000
   
+  
+trustee natural fit 10k, 20-5-2000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter20_stab5 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 20 \
+  --num-stability-iter 5 \
+  --num-samples 2000
+  
+  
+  
+trustee natural fit 10k, 5-2-5000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter5_stab2 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 5 \
+  --num-stability-iter 2 \
+  --num-samples 5000
+
+
+
+trustee natural fit 10k, 10-3-5000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter10_stab3 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 10 \
+  --num-stability-iter 3 \
+  --num-samples 5000
+  
+  
+trustee natural fit 10k, 20-5-5000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter20_stab5 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 20 \
+  --num-stability-iter 5 \
+  --num-samples 5000
+  
+ 
+ 
+ 
+ 
+ 
+trustee balanced fit 10k, 10-3-2000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/balanced_fit_10k_iter10_stab3 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --balance-fit \
+  --num-iter 10 \
+  --num-stability-iter 3 \
+  --num-samples 2000
+  
+
+
 
 
 shap attack all categories:
 PYTHONPATH=. python xai_analysis/shap_analysis.py \
-  --test_npy /opt/dlami/nvme/ubuntu/processed/test \
-  --background_npy /opt/dlami/nvme/ubuntu/processed/train \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
   --output_dir ~/shap_outputs/attack_all_categories \
-  --threshold 0.643 \
+  --threshold 0.855 \
   --background_size 200 \
   --explain_size 500 \
   --target attack
@@ -27,12 +121,49 @@ PYTHONPATH=. python xai_analysis/shap_analysis.py \
   
 shap fn v_mode:
 PYTHONPATH=. python xai_analysis/shap_analysis.py \
-  --test_npy /opt/dlami/nvme/ubuntu/processed/test \
-  --background_npy /opt/dlami/nvme/ubuntu/processed/train \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
   --output_dir ~/shap_outputs/fn_v_mode \
-  --threshold 0.643 \
+  --threshold 0.855 \
   --background_size 200 \
   --explain_size 500 \
   --target fn \
   --categories v_mode
+  
+
+shap fn replay:
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/fn_replay \
+  --threshold 0.855 \
+  --background_size 200 \
+  --explain_size 500 \
+  --target fn 
+  --categories replay
+  
+shap fn fuzzing:
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/fn_fuzzing \
+  --threshold 0.855 \
+  --background_size 200 \
+  --explain_size 500 \
+  --target fn 
+  --categories fuzzing
+  
+shap fn spoofing:
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/fn_spoofing \
+  --threshold 0.855 \
+  --background_size 200 \
+  --explain_size 200 \
+  --target fn 
+  --categories spoofing
