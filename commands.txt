@@ -1,3 +1,9 @@
+
+source ~/venvs/trustee/bin/activate
+
+
+trustee 82x64 flatten:
+
 trustee natural fit 10k, 5-2-2000
 python -m xai_analysis.trustee_analysis \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
@@ -83,10 +89,6 @@ python -m xai_analysis.trustee_analysis \
   --num-iter 20 \
   --num-stability-iter 5 \
   --num-samples 5000
-  
- 
- 
- 
  
  
 trustee balanced fit 10k, 10-3-2000
@@ -103,6 +105,76 @@ python -m xai_analysis.trustee_analysis \
   --num-stability-iter 3 \
   --num-samples 2000
   
+  
+  
+  
+  
+  
+trustee per-feature aggregation:
+
+trustee natural fit 10k, 10-3-3000
+python -m xai_analysis.trustee_explain \
+  --feature-mode aggregated \
+  --agg-stats max,mean,std,min \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs_0714/natural_fit_10k_iter10_stab3_samples3000 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 10 \
+  --num-stability-iter 3 \
+  --num-samples 3000
+  
+trustee natural fit 10k, 20-5-3000
+python -m xai_analysis.trustee_explain \
+  --feature-mode aggregated \
+  --agg-stats max,mean,std,min \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter20_stab5_samples3000 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 20 \
+  --num-stability-iter 5 \
+  --num-samples 3000
+  
+trustee natural fit 10k, 50-10-3000
+python -m xai_analysis.trustee_explain \
+  --feature-mode aggregated \
+  --agg-stats max,mean,std,min \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 50 \
+  --num-stability-iter 10 \
+  --num-samples 3000
+  
+  
+trustee natural fit 10k, 50-10-3000
+python -m xai_analysis.trustee_explain \
+  --feature-mode aggregated \
+  --agg-stats max,mean,std,min \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000_topk25 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 50 \
+  --num-stability-iter 10 \
+  --num-samples 3000 \
+  --top-k 25
+
+
 
 
 
