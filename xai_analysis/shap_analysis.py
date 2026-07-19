@@ -464,6 +464,14 @@ def parse_args():
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
+        "--background_labels",
+        type=str,
+        default="stratified",
+        choices=["stratified", "benign", "attack"],
+        help="Background composition: stratified (50/50), benign only, or attack only.",
+    )
+
+    parser.add_argument(
         "--test_npy",
         type=str,
         required=True,
@@ -658,12 +666,18 @@ def main():
     print(f"\nScanning background labels from: {background_root}")
     background_metadata = scan_labels_only(background_root)
 
-    background_selected = stratified_background_sample(
-        background_metadata,
-        n=args.background_size,
-        seed=args.seed,
-    )
-
+    if args.background_labels == "benign":
+        background_pool = background_metadata[background_metadata["label"] == 0]
+        background_selected = sample_rows(background_pool, n=args.background_size, seed=args.seed)
+    elif args.background_labels == "attack":
+        background_pool = background_metadata[background_metadata["label"] == 1]
+        background_selected = sample_rows(background_pool, n=args.background_size, seed=args.seed)
+    else:
+        background_selected = stratified_background_sample(
+            background_metadata,
+            n=args.background_size,
+            seed=args.seed,
+        )
     background_selected_path = output_dir / "background_sample_metadata.csv"
     background_selected.to_csv(background_selected_path, index=False)
 
@@ -681,7 +695,8 @@ def main():
     background_tensor = torch.from_numpy(X_background).to(device)
     explain_tensor = torch.from_numpy(X_explain).to(device)
 
-    base_value = model(background_tensor).mean().item()
+    with torch.no_grad():
+        base_value = model(background_tensor).mean().item()
     np.save(output_dir / "base_value.npy", base_value)
 
     print(f"\nBackground tensor: {tuple(background_tensor.shape)}")
