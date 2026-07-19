@@ -89,6 +89,20 @@ python -m xai_analysis.trustee_analysis \
   --num-iter 20 \
   --num-stability-iter 5 \
   --num-samples 5000
+  
+  
+trustee natural fit 10k, 50-10-2000
+python -m xai_analysis.trustee_analysis \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --eval-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples2000 \
+  --threshold 0.855 \
+  --fit-samples 10000 \
+  --eval-samples 10000 \
+  --num-iter 50 \
+  --num-stability-iter 10 \
+  --num-samples 2000
  
  
 trustee balanced fit 10k, 10-3-2000

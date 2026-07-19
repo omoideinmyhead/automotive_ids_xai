@@ -681,6 +681,9 @@ def main():
     background_tensor = torch.from_numpy(X_background).to(device)
     explain_tensor = torch.from_numpy(X_explain).to(device)
 
+    base_value = model(background_tensor).mean().item()
+    np.save(output_dir / "base_value.npy", base_value)
+
     print(f"\nBackground tensor: {tuple(background_tensor.shape)}")
     print(f"Explain tensor: {tuple(explain_tensor.shape)}")
 
