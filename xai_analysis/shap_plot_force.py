@@ -64,6 +64,20 @@ def main():
     plt.close()
     print(f"Saved: {output_dir / f'force_plot_sample_{i}.png'}")
 
+    exp = shap.Explanation(
+    values=phi,                       # (82,)
+    base_values=base,
+    data=x_display,
+    feature_names=get_feature_names(),
+    )
+    
+    shap.plots.waterfall(exp, max_display=15, show=False)
+    plt.savefig(output_dir / f"waterfall_sample_{i}.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
 
 if __name__ == "__main__":
     main()
+
+
+
