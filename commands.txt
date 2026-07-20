@@ -157,8 +157,9 @@ python -m xai_analysis.trustee_explain \
   --num-samples 3000
   
 trustee natural fit 10k, 50-10-3000
-python -m xai_analysis.trustee_explain \
+python -m xai_analysis.trustee_explain2 \
   --feature-mode aggregated \
+  --binary-agg-stats mean \
   --agg-stats max,mean,std,min \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
   --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
@@ -282,6 +283,20 @@ PYTHONPATH=. python xai_analysis/shap_analysis.py \
   
   
 shap force plot:
-PYTHONPATH=. python xai_analysis/shap_plot_force.py   --output_dir ~/shap_outputs/attack_all_categories   --sample_idx 145
+PYTHONPATH=. python xai_analysis/shap_plot_force.py         --output_dir ~/shap_outputs/attack_all_categories_background_benign --sample_idx 22
+Sample 22: outcome=FN, category=v_mode
+  base value (mean background logit): -6.8209
+  base + sum(phi) -> prob: 0.8443
+  model prob_attack from metadata:    0.8317
+  (GradientExplainer 是采样近似,两者相差 ~0.05 以内属正常)
+  
+shap beeswarm plot:
+PYTHONPATH=. python xai_analysis/shap_plot_beeswarm.py         --output_dir ~/shap_outputs/attack_all_categories_background_benign
 
-Saved: /home/ubuntu/shap_outputs/attack_all_categories/force_plot_sample_145.png
+
+
+render trustee tree:
+PYTHONPATH=. python xai_analysis/render_tree_physical.py \
+    --trustee-output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000 \
+    --scaler-dir /opt/dlami/nvme/ubuntu/thesis-data/processed \
+    --tree both              # 可选 --keep-z 在括号里保留原 z 值

@@ -214,6 +214,12 @@ def main() -> None:
         )
     
 
+    base_names: list[str] = config["base_feature_names"]
+    agg_stats: list[str] = config["agg_stats"]
+    n_stats = len(agg_stats)
+    eval_data_dir = Path(config["eval_data_dir"])
+    fit_data_dir = Path(config["fit_data_dir"])
+
     # main() 里读 config 后:
     tree_feature_names = config["tree_feature_names"]  # 新 config 才有
     name_to_channel = {}
@@ -221,11 +227,6 @@ def main() -> None:
         base = fname.rsplit("__", 1)[0]
         name_to_channel[i] = base_names.index(base)
 
-    base_names: list[str] = config["base_feature_names"]
-    agg_stats: list[str] = config["agg_stats"]
-    n_stats = len(agg_stats)
-    eval_data_dir = Path(config["eval_data_dir"])
-    fit_data_dir = Path(config["fit_data_dir"])
 
     tree = joblib.load(out_dir / f"{args.tree}_tree.joblib")
     paths = extract_leaf_paths(tree.tree_)
