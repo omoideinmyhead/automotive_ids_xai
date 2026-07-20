@@ -65,19 +65,33 @@ def aggregate_windows(X_3d: np.ndarray, stat_names: list[str]) -> np.ndarray:
 # Tree path utilities (verified against sklearn apply routing)
 # ---------------------------------------------------------------------------
 def extract_leaf_paths(tree_) -> dict[int, list[tuple[int, float, str]]]:
-    """{leaf_node_id: [(flat_feature_idx, threshold, '<='|'>'), ...]}"""
+    """{leaf_node_id: [(flat_feature_idx, threshold, '<='|'>'), ...]}
+
+    Leaf test uses CHILDREN (== -1), not `feature < 0`: Trustee's top-k
+    pruning truncates internal nodes into leaves by setting children to -1
+    while leaving stale feature/threshold values, so a feature-based test
+    follows child index -1 (numpy negative indexing) into a cycle.
+    Iterative traversal with a visited guard, safe for huge full trees too.
+    """
     paths: dict[int, list[tuple[int, float, str]]] = {}
-
-    def walk(node: int, path: list) -> None:
-        feature = tree_.feature[node]
-        if feature < 0:
+    stack: list[tuple[int, list]] = [(0, [])]
+    visited: set[int] = set()
+    while stack:
+        node, path = stack.pop()
+        if node in visited:
+            raise ValueError(
+                f"Cycle detected at node {node}: tree metadata inconsistent."
+            )
+        visited.add(node)
+        left = int(tree_.children_left[node])
+        right = int(tree_.children_right[node])
+        if left == -1 or right == -1:      # sklearn TREE_LEAF / Trustee-pruned stub
             paths[node] = list(path)
-            return
+            continue
+        feature = int(tree_.feature[node])
         threshold = float(tree_.threshold[node])
-        walk(tree_.children_left[node], path + [(int(feature), threshold, "<=")])
-        walk(tree_.children_right[node], path + [(int(feature), threshold, ">")])
-
-    walk(0, [])
+        stack.append((left, path + [(feature, threshold, "<=")]))
+        stack.append((right, path + [(feature, threshold, ">")]))
     return paths
 
 
