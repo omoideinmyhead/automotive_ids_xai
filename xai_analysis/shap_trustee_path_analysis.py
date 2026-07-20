@@ -330,8 +330,8 @@ def main() -> None:
         leaf_scores = per_sample_channel[local].mean(axis=0)
         leaf_ranks = rank_channels(leaf_scores)
 
-        T = path_channels_by_name(paths[leaf], n_stats)
-        readable = path_to_readable_by_name(paths[leaf], base_names, agg_stats)
+        T = path_channels_by_name(paths[leaf], name_to_channel)
+        readable = path_to_readable_by_name(paths[leaf], tree_feature_names)
         leaf_class = int(tree.tree_.value[leaf][0].argmax())
         n_leaf_total = int((leaf_ids == leaf).sum())
 
