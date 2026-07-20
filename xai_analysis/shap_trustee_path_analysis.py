@@ -251,7 +251,27 @@ def main() -> None:
     eval_manifest = pd.read_csv(out_dir / "eval_sample_manifest.csv")
     print(f"Loading {len(eval_manifest)} eval windows...")
     X_eval_3d = load_windows_from_manifest(eval_manifest, eval_data_dir)
-    X_eval_agg = aggregate_windows(X_eval_3d, agg_stats)
+    # Build the tree's exact feature layout from config (typed or uniform):
+    # select the kept columns out of the uniform (C*S) aggregation.
+    keep_idx = np.array(
+        [
+            base_names.index(fname.rsplit("__", 1)[0]) * n_stats
+            + agg_stats.index(fname.rsplit("__", 1)[1])
+            for fname in tree_feature_names
+        ],
+        dtype=np.int64,
+    )
+    X_eval_agg = np.ascontiguousarray(
+        aggregate_windows(X_eval_3d, agg_stats)[:, keep_idx]
+    )
+
+    if tree.n_features_in_ != X_eval_agg.shape[1]:
+        raise ValueError(
+            f"Tree expects {tree.n_features_in_} features but layout from "
+            f"config gives {X_eval_agg.shape[1]}; joblib and config.json in "
+            "this output dir are from different runs."
+        )
+
     leaf_ids = tree.apply(X_eval_agg)
     leaf_classes = tree.predict(X_eval_agg)
 
