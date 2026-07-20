@@ -174,8 +174,9 @@ python -m xai_analysis.trustee_explain2 \
   
   
 trustee natural fit 10k, 50-10-3000
-python -m xai_analysis.trustee_explain \
+python -m xai_analysis.trustee_explain2 \
   --feature-mode aggregated \
+  --binary-agg-stats mean \
   --agg-stats max,mean,std,min \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
   --fit-data-dir /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
@@ -307,3 +308,7 @@ PYTHONPATH=. python xai_analysis/shap_trustee_path_analysis.py \
     --trustee-output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000 \
     --checkpoint ~/outputs/best_dilated_cnn.pt \
     --tree pruned --per-leaf-samples 300 --top-k-list 3 5 10
+    
+    
+    
+PYTHONPATH=. python xai_analysis/analyze_fidelity_fn.py /home/ubuntu/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000
