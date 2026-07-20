@@ -16,7 +16,7 @@ import numpy as np
 import shap
 import matplotlib.pyplot as plt
 
-from cnn_shap_analysis import get_feature_names  # 你的分析脚本文件名
+from shap_analysis import get_feature_names  # 你的分析脚本文件名
 
 
 def parse_args():

@@ -253,3 +253,35 @@ PYTHONPATH=. python xai_analysis/shap_analysis.py \
   --explain_size 200 \
   --target fn 
   --categories spoofing
+  
+  
+
+shap background benign target attack:  
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/attack_all_categories_background_benign \
+  --threshold 0.855 \
+  --background_labels benign \
+  --background_size 200 \
+  --explain_size 500 \
+  --target attack
+  
+shap background benign target all:  
+PYTHONPATH=. python xai_analysis/shap_analysis.py \
+  --test_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test \
+  --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
+  --checkpoint ~/outputs/best_dilated_cnn.pt \
+  --output_dir ~/shap_outputs/all_all_categories_background_benign \
+  --threshold 0.855 \
+  --background_labels benign \
+  --background_size 200 \
+  --explain_size 2000 \
+  --target all
+  
+  
+shap force plot:
+PYTHONPATH=. python xai_analysis/shap_plot_force.py   --output_dir ~/shap_outputs/attack_all_categories   --sample_idx 145
+
+Saved: /home/ubuntu/shap_outputs/attack_all_categories/force_plot_sample_145.png
