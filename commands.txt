@@ -300,3 +300,10 @@ PYTHONPATH=. python xai_analysis/render_tree_physical.py \
     --trustee-output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000 \
     --scaler-dir /opt/dlami/nvme/ubuntu/thesis-data/processed \
     --tree both              # 可选 --keep-z 在括号里保留原 z 值
+    
+    
+    
+PYTHONPATH=. python xai_analysis/shap_trustee_path_analysis.py \
+    --trustee-output-dir ~/trustee_outputs/natural_fit_10k_iter50_stab10_samples3000 \
+    --checkpoint ~/outputs/best_dilated_cnn.pt \
+    --tree pruned --per-leaf-samples 300 --top-k-list 3 5 10
