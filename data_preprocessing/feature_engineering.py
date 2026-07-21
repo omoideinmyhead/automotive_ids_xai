@@ -139,6 +139,12 @@ def dataframe_to_message_features(
 
     df["protocol_num"] = df["protocol_num"].astype(int)
 
+
+    # to fix: 每个 (interface, can_id) 组合在文件中第一次出现的报文，delta 被 fillna 成 0。
+    # 而 0µs → log1p(0)=0 → z-score 大约是 -(mean/std)，一个极端负值——恰好落进 ≤ -5.8σ 这个区间。
+    # 所以这个分支很可能在区分两种"极端短间隔"：
+    # 文件开头的 warm-up 窗口：大量 ID 首次出现 → 很多 delta=0 的人工零值混杂正常间隔 → min 极低 且 std 大 → 实际是 benign；
+    # 洪泛攻击：同 ID 高频轰炸 → 所有 delta 均匀地极小 → min 极低 且 std 小 → attack。
     df["delta_same_interface"] = (
         df.groupby("interface_num", sort=False)["timestamp_us"]
         .diff()
