@@ -148,7 +148,7 @@ def dataframe_to_message_features(
     df["delta_same_interface"] = (
         df.groupby("interface_num", sort=False)["timestamp_us"]
         .diff()
-        .fillna(0.0)
+        .fillna(10_000_000)
     )
 
     df["delta_same_id_interface"] = (
@@ -157,7 +157,7 @@ def dataframe_to_message_features(
             sort=False
         )["timestamp_us"]
         .diff()
-        .fillna(0.0)
+        .fillna(10_000_000)
     )
 
     feature_rows = []
