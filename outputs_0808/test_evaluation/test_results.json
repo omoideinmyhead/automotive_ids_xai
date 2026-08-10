@@ -1,0 +1,30 @@
+{
+  "checkpoint": "/home/ubuntu/outputs/best_dilated_cnn.pt",
+  "checkpoint_epoch": 14,
+  "test_path": "/opt/dlami/nvme/ubuntu/thesis-data/processed_npy/test",
+  "threshold": 0.785,
+  "num_samples": 544671,
+  "accuracy": 0.9610627332830277,
+  "attack_precision": 0.9206620717412084,
+  "attack_recall": 0.7691553301483671,
+  "attack_f1": 0.8381167562286272,
+  "macro_precision": 0.9433458387734576,
+  "macro_recall": 0.879579714540266,
+  "macro_f1": 0.907993342333469,
+  "false_positive_rate": 0.009995901067835215,
+  "false_negative_rate": 0.23084466985163288,
+  "tn": 468563,
+  "fp": 4731,
+  "fn": 16477,
+  "tp": 54900,
+  "confusion_matrix": [
+    [
+      468563,
+      4731
+    ],
+    [
+      16477,
+      54900
+    ]
+  ]
+}

@@ -1,6 +1,17 @@
+model training:
+python CNN_training.py   --train_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train   --val_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/val   --output_dir /home/ubuntu/outputs   --in_channels 82   --batch_size 256   --num_workers 2   2>&1 | tee /home/ubuntu/outpu
+ts/training.log
+
+
+
+
+
+
+
+
+
 
 source ~/venvs/trustee/bin/activate
-
 
 trustee 82x64 flatten:
 
