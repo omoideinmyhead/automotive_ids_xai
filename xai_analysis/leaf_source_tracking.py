@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 
-# 按你的实际路径/模块名调整
 from shap_trustee_path_analysis import (
     aggregate_windows, load_windows_from_manifest
 )
@@ -17,8 +16,7 @@ agg_stats = config["agg_stats"]
 n_stats = len(agg_stats)
 tree_feature_names = config["tree_feature_names"]
 
-tree = joblib.load(out_dir / "full_tree.joblib")
-
+# ---- 共享部分:窗口加载和聚合只做一次 ----
 manifest = pd.read_csv(out_dir / "eval_sample_manifest.csv")
 X_eval = load_windows_from_manifest(manifest, Path(config["eval_data_dir"]))
 
@@ -29,11 +27,23 @@ keep_idx = np.array([
 ])
 X_agg = aggregate_windows(X_eval, agg_stats)[:, keep_idx]
 
-manifest["leaf_id"] = tree.apply(X_agg)
+manifest["category"] = manifest["source"].str.split("/").str[0]
 
-leaf94 = manifest[manifest["leaf_id"] == 94]
-print(f"leaf 94: {len(leaf94)} windows")   # 应该是 147
-print(leaf94["source"].value_counts())
+# ---- 要溯源的目标:(树文件, 叶子号, 论文里的名字) ----
+targets = [
+    ("pruned_tree.joblib", 1,  "p1 / f1 (flooding)"),
+    ("full_tree.joblib",   94, "f3 (UDS)"),
+]
 
-# 如果 manifest 里有真实标签列(label / y),顺便看标签构成:
-# print(leaf94.groupby("source")["label"].value_counts())
+for tree_file, leaf, name in targets:
+    tree = joblib.load(out_dir / tree_file)
+    leaf_ids = tree.apply(X_agg)
+    sel = manifest[leaf_ids == leaf]
+
+    print(f"\n{'=' * 60}")
+    print(f"{name}  [{tree_file}, leaf {leaf}]: {len(sel)} windows")
+    print(f"{'=' * 60}")
+    print("--- per category ---")
+    print(sel["category"].value_counts().to_string())
+    print("--- per source file ---")
+    print(sel["source"].value_counts().to_string())
