@@ -10,7 +10,7 @@ from shap_trustee_path_analysis import (
 )
 
 SCRIPT_DIR = Path(__file__).resolve().parent          # .../xai_analysis
-out_dir = SCRIPT_DIR.parent / "trustee_outputs_0808/natural_fit_10k_iter50_stab10_samples3000" 
+out_dir = SCRIPT_DIR.parent / "trustee_outputs/natural_fit_10k_iter50_stab10_samples3000" 
 config = json.loads((out_dir / "config.json").read_text())
 
 base_names = config["base_feature_names"]
