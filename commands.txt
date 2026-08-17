@@ -3,15 +3,26 @@ python CNN_training.py   --train_npy /opt/dlami/nvme/ubuntu/thesis-data/processe
 ts/training.log
 
 
+sudo mkdir -p /opt/dlami/nvme/ubuntu/thesis-data
+sudo chown -R ubuntu:ubuntu /opt/dlami/nvme/ubuntu
 
 
+同步s3数据至EC2:
+aws s3 sync \
+  s3://bachelor-thesis-xai-ids/processed_npy_0808/ \
+  /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/
 
 
+从EC2下载至本地：
+cd ~/2025-2026/thesis_project/automotive_ids_xai
+rsync -avhP --info=progress2 \
+  -e "ssh -i EC2_Tutorial.pem" \
+  ubuntu@EC2_PUBLIC_IP:/home/ubuntu/outputs/ \
+  ./outputs/
 
-
-
-
+激活xai虚拟环境：
 source ~/venvs/trustee/bin/activate
+
 
 trustee 82x64 flatten:
 
@@ -287,7 +298,7 @@ PYTHONPATH=. python xai_analysis/shap_analysis.py \
   --background_npy /opt/dlami/nvme/ubuntu/thesis-data/processed_npy/train \
   --checkpoint ~/outputs/best_dilated_cnn.pt \
   --output_dir ~/shap_outputs/all_all_categories_background_benign \
-  --threshold 0.855 \
+  --threshold 0.785 \
   --background_labels benign \
   --background_size 200 \
   --explain_size 2000 \
