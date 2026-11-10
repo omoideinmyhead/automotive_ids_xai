@@ -1,0 +1,11 @@
+# Python 3.12
+numpy==2.4.4
+pandas==3.0.2
+torch==2.12.0
+scikit-learn==1.9.0
+matplotlib==3.10.9
+tqdm==4.68.1
+joblib==1.5.3
+# Used on the EC2 analysis environment; versions not recorded
+shap
+trustee

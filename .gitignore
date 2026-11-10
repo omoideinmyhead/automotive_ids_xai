@@ -1,15 +1,26 @@
-# raw datasets
+# raw and processed datasets
 CAN_train/
 CAN_test/
 CAN_val/
 processed/
-*shap_outputs*
-*trustee_outputs*
+
+# old experiment outputs (only the final 0808 results are kept)
+outputs/
+outputs_*/
+shap_outputs*/
+trustee_outputs*/
+
+# logs and local notes
 *.log
+logs/
+commands.txt
+
+# editor
+.vscode/
 
 # python
 __pycache__/
 *.pyc
 
-EC2_Tutorial.pem
-outputs/window_t_count_train.csv
+# credentials
+*.pem

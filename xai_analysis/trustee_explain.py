@@ -107,6 +107,108 @@ def aggregated_feature_names(
         for stat in stat_names
     ]
 
+BINARY_CHANNELS_DEFAULT = frozenset(range(68, 79))  # interface can0-9 (68-77) + protocol (78)
+
+
+def typed_selection(
+    in_channels: int,
+    agg_stats: list[str],
+    binary_channels: frozenset[int],
+    binary_stats: list[str],
+) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """Column selection for typed aggregation over the uniform layout.
+
+    Binary channels (one-hot / indicator) keep only `binary_stats`;
+    continuous channels keep all `agg_stats`. Returns:
+        keep_indices : columns to select from the uniform (C*S) aggregation
+        channel_of   : base-channel index of each kept column
+        stat_of      : stat name of each kept column
+    Derived jointly so features, names, and importances stay aligned
+    by construction.
+    """
+    missing = [s for s in binary_stats if s not in agg_stats]
+    if missing:
+        raise ValueError(
+            f"binary agg stats {missing} must be a subset of --agg-stats {agg_stats}"
+        )
+    n_stats = len(agg_stats)
+    keep, channel_of, stat_of = [], [], []
+    for channel in range(in_channels):
+        allowed = binary_stats if channel in binary_channels else agg_stats
+        for stat_index, stat in enumerate(agg_stats):
+            if stat in allowed:
+                keep.append(channel * n_stats + stat_index)
+                channel_of.append(channel)
+                stat_of.append(stat)
+    return (
+        np.asarray(keep, dtype=np.int64),
+        np.asarray(channel_of, dtype=np.int64),
+        stat_of,
+    )
+
+
+def save_tree_importances_mapped(
+    estimator: Any,
+    prefix: str,
+    output_dir: Path,
+    flat_names: list[str],
+    base_names: list[str],
+    channel_of: np.ndarray,
+    stat_of: list[str],
+) -> None:
+    """Ragged-layout importance export (typed aggregation).
+
+    Same outputs as save_tree_importances, but the flat->(channel, stat)
+    mapping is given explicitly instead of assumed uniform.
+    """
+    importances = np.asarray(estimator.feature_importances_, dtype=np.float64)
+    if len(importances) != len(flat_names):
+        raise ValueError(
+            f"Importance length {len(importances)} != {len(flat_names)} features."
+        )
+
+    df = pd.DataFrame(
+        {
+            "flat_index": np.arange(len(flat_names)),
+            "feature": flat_names,
+            "importance": importances,
+            "channel_index": channel_of,
+            "channel": [base_names[c] for c in channel_of],
+            "feature_group": [channel_feature_group(int(c)) for c in channel_of],
+            "stat": stat_of,
+        }
+    ).sort_values("importance", ascending=False)
+    df.to_csv(output_dir / f"{prefix}_flat_feature_importance.csv", index=False)
+
+    channel_df = (
+        df.groupby(["channel_index", "channel", "feature_group"], as_index=False)[
+            "importance"
+        ]
+        .sum()
+        .rename(columns={"importance": "importance_sum"})
+        .sort_values("importance_sum", ascending=False)
+    )
+    channel_df.to_csv(output_dir / f"{prefix}_channel_importance.csv", index=False)
+
+    group_df = (
+        channel_df.groupby("feature_group", as_index=False)["importance_sum"]
+        .sum()
+        .sort_values("importance_sum", ascending=False)
+    )
+    total = float(group_df["importance_sum"].sum())
+    group_df["importance_fraction"] = (
+        group_df["importance_sum"] / total if total > 0 else 0.0
+    )
+    group_df.to_csv(output_dir / f"{prefix}_feature_group_importance.csv", index=False)
+
+    stat_df = (
+        df.groupby("stat", as_index=False)["importance"]
+        .sum()
+        .rename(columns={"importance": "importance_sum"})
+        .sort_values("importance_sum", ascending=False)
+    )
+    stat_df.to_csv(output_dir / f"{prefix}_stat_importance.csv", index=False)
+
 
 # =============================================================================
 # NEW: exact-lookup expert serving precomputed CNN predictions
@@ -835,6 +937,19 @@ def parse_args() -> argparse.Namespace:
         ),
     )
 
+    parser.add_argument(
+        "--binary-agg-stats",
+        type=str,
+        default=None,
+        help=(
+            "Typed aggregation: comma-separated stats to keep for BINARY "
+            "channels (interface one-hot + protocol), e.g. 'mean' or "
+            "'mean,max'. Must be a subset of --agg-stats. Continuous "
+            "channels keep all --agg-stats. Default None = uniform "
+            "aggregation (original behaviour)."
+        ),
+    )
+
     parser.add_argument("--in-channels", type=int, default=82)
     parser.add_argument("--window-size", type=int, default=64)
     parser.add_argument("--hidden-channels", type=int, default=64)
@@ -950,11 +1065,32 @@ def main() -> None:
             f"Aggregating windows with per-channel stats {agg_stats} "
             f"-> {args.in_channels * len(agg_stats)} features..."
         )
+
         X_fit = aggregate_windows(X_fit_3d, agg_stats)
         X_eval_tree = aggregate_windows(X_eval_3d, agg_stats)
-        flat_feature_names = aggregated_feature_names(
-            base_feature_names, agg_stats
-        )
+
+        if args.binary_agg_stats is not None:
+            binary_stats = parse_agg_stats(args.binary_agg_stats)
+            keep_idx, channel_of, stat_of = typed_selection(
+                args.in_channels, agg_stats,
+                BINARY_CHANNELS_DEFAULT, binary_stats,
+            )
+            X_fit = np.ascontiguousarray(X_fit[:, keep_idx])
+            X_eval_tree = np.ascontiguousarray(X_eval_tree[:, keep_idx])
+            flat_feature_names = [
+                f"{base_feature_names[c]}__{s}"
+                for c, s in zip(channel_of, stat_of)
+            ]
+            print(
+                f"Typed aggregation: binary channels keep {binary_stats}, "
+                f"features {args.in_channels * len(agg_stats)} -> {len(keep_idx)}"
+            )
+        else:
+            keep_idx, channel_of, stat_of = None, None, None
+            flat_feature_names = aggregated_feature_names(
+                base_feature_names, agg_stats
+            )
+
         values_per_channel = len(agg_stats)
         value_axis_name = "stat"
         value_labels = list(agg_stats)
@@ -1073,22 +1209,21 @@ def main() -> None:
 
     for estimator, prefix in ((full_tree, "full_tree"), (pruned_tree, "pruned_tree")):
         save_tree_files(
-            estimator,
-            prefix,
-            args.output_dir,
-            flat_feature_names,
-            args.export_text_depth,
+            estimator, prefix, args.output_dir,
+            flat_feature_names, args.export_text_depth,
         )
-        save_tree_importances(
-            estimator,
-            prefix,
-            args.output_dir,
-            flat_feature_names,
-            base_feature_names,
-            values_per_channel,
-            value_axis_name,
-            value_labels,
-        )
+        if args.feature_mode == "aggregated" and args.binary_agg_stats is not None:
+            save_tree_importances_mapped(
+                estimator, prefix, args.output_dir,
+                flat_feature_names, base_feature_names,
+                channel_of, stat_of,
+            )
+        else:
+            save_tree_importances(
+                estimator, prefix, args.output_dir,
+                flat_feature_names, base_feature_names,
+                values_per_channel, value_axis_name, value_labels,
+            )
 
     trustee_details = {
         "top_features": trustee.get_top_features(top_k=args.top_k),
@@ -1136,6 +1271,11 @@ def main() -> None:
         },
         "fit_files": [pair.__dict__ for pair in fit_pairs],
         "eval_files": [pair.__dict__ for pair in eval_pairs],
+        "binary_agg_stats": (
+            parse_agg_stats(args.binary_agg_stats)
+            if args.binary_agg_stats else None
+        ),
+        "tree_feature_names": flat_feature_names,
     }
     with (args.output_dir / "config.json").open("w", encoding="utf-8") as handle:
         json.dump(config, handle, indent=2, default=json_default)
