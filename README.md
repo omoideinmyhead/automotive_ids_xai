@@ -2,7 +2,7 @@
 
 Code for my BSc thesis in Data Science & Artificial Intelligence at Leiden University (2026).
 
-The project trains a convolutional intrusion detection system (IDS) on real in-vehicle CAN FD traffic, measures how well it generalizes to recordings it has never seen, and uses two explainability methods, **SHAP** (local) and **Trustee** (global), to understand what the model relies on and why it fails on some attack types.
+The project trains a convolutional intrusion detection system (IDS) on real in-vehicle CAN CC and FD traffic, measures how well it generalizes to recordings it has never seen, and uses two explainability methods, **SHAP** (local) and **Trustee** (global), to understand what the model relies on and why it fails on some attack types.
 
 ## Key results
 
